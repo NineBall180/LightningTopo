@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import bpy
 import numpy as np
 
-from .forecast import forecast_grid, learn_pace, plan_levels
+from .forecast import forecast_grid, learn_air, learn_pace, plan_levels
 from .jobs import Job, on_main, progress, say, StopNow
 from .result.history import keep_old_shape
 from .result.saved import carry_over, finished_volume, recall, remember, result_object
@@ -15,7 +15,7 @@ from .scene.build import build_problem
 from .scene.lookup import cm3, grams, in_scene, role_objects
 from .scene.memory import check_size, voxel_limit
 from .scene.sizes import sizes
-from .simulation.air import Trial
+from .simulation.air import Trial, Wind
 from .simulation.optimizer import optimize
 from .simulation.problem import HELPER
 from .words import RESULT
@@ -50,7 +50,7 @@ def shape_air(s, prob, start, tries, read):
     Tries nose length, tail curve and amount of material, and keeps whatever lowers the drag."""
     fine, h = Trial(s, prob, s.voxel), s.voxel
     test = fine
-    if fine.fairing.radius >= 6:                          # tries are 16x quicker in big voxels
+    if fine.fairing.radius >= Trial.WIDE:                 # tries are 16x quicker in big voxels
         big = types.SimpleNamespace(**{**vars(s), "voxel": 2 * h})
         test = Trial(big, build_problem(big, read)[0], 2 * h)
     say("Blowing air over the bare object...")
@@ -98,6 +98,7 @@ def work_air(s, more):
     prob, origin, h, holes = build_problem(s, read)
     x, done = (carry_over(saved[0], saved[1], prob, origin, h), saved[2]) if more else (None, 0)
     drag, bare, stopped, first = None, None, False, True
+    Wind.moved = Wind.spent = 0
     if more >= 0:
         start = on_main(lambda: list(result_object().get("topo_air", ())))() if more else None
         if not more:
@@ -124,6 +125,7 @@ def work_air(s, more):
             progress(0.95 * done / (done + max(1, 12 - 0.5 * done)))   # it stops when nothing helps: usually 20 to 30
             say(f"Try {done}. Best so far: drag {drag / bare - 1:+.0%} against the bare object")
             yield
+        learn_air()
         done -= not stopped                               # the last one was only a measurement
         remember(prob, x, origin, h, done)
         on_main(lambda: result_object().__setitem__("topo_air", settings.tolist()))()

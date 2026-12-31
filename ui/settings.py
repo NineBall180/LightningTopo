@@ -169,4 +169,5 @@ class TopoSettings(bpy.types.PropertyGroup):
         description="Off: the part only changes when the run ends or you press Update shape")
     speed_gpu: FloatProperty(default=1)                    # measured / typical step time
     speed_cpu: FloatProperty(default=1)
+    speed_air: FloatProperty(default=0)                    # measured airflow voxels per second, 0 = not yet
     status: StringProperty(default="Ready")

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A wind tunnel on the graphics card, and shapes that lower drag"""
-import math, time
+import math, sys, time
 import bpy, gpu
 import numpy as np
 
@@ -51,6 +51,8 @@ class Wind(GpuSolver):
     """A wind tunnel around the design space. Air is simulated on a grid of the same voxels."""
     own = None
     SPEED = 0.1                                           # voxels per moment
+    USUAL = 1.2e9 if sys.platform != "darwin" else 3e8    # voxels per second, until it is measured. The Mac number is an M1's
+    moved = spent = 0                                     # voxels and seconds in this run
 
     @on_main
     def __init__(self, shape, active, wind):
@@ -95,8 +97,9 @@ class Wind(GpuSolver):
     def blow(self, moments, rate):
         while moments > 0:
             check_stop()
-            count = min(self.batch, moments)
+            count, began = min(self.batch, moments), time.time()
             self.burst(count, rate)
+            Wind.moved, Wind.spent = Wind.moved + count * self.n, Wind.spent + time.time() - began
             moments -= count
 
     @on_main
@@ -118,14 +121,19 @@ def tunnel(shape, wind):
     return low, tuple(int(n) for n in shape + low + high)
 
 
+def facing(way):
+    """The wind's direction, and two directions across it."""
+    side = np.cross(way, np.eye(3)[np.argmin(np.abs(way))])
+    side /= np.linalg.norm(side)
+    return np.stack([way, side, np.cross(way, side)])
+
+
 class Fairing:
     """The object with a rounded nose upwind and a tapering tail downwind. Every slice of
     the object casts its own outline both ways, shrinking inwards, so any shape works."""
     def __init__(self, prob, way):
         self.active, self.solid = prob.active, prob.solid
-        side = np.cross(way, np.eye(3)[np.argmin(np.abs(way))])
-        side /= np.linalg.norm(side)
-        turn = np.stack([way, side, np.cross(way, side)])
+        turn = facing(way)
         middle = (np.array(prob.shape) - 1) / 2
         size = np.ceil(np.abs(turn) @ (np.array(prob.shape) - 1) - 1e-6).astype(int) + 1
         cells = np.stack(np.indices(size), -1).reshape(-1, 3)   # the same voxels, lined up with the wind
@@ -187,6 +195,7 @@ def inside_depth(mask):
 
 class Trial:
     """Measures drag at one voxel size."""
+    WIDE = 6                                              # from this radius on, tries can use voxels twice the size
     def __init__(self, s, prob, h):
         way = np.array(s.wind) / np.linalg.norm(s.wind)
         self.air, self.fairing, self.h = Wind(prob.shape, prob.active, way), Fairing(prob, way), h
