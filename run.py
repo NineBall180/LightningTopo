@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Runs an optimization from start to finished part"""
-import threading, time, types
+import time, types
 from concurrent.futures import ThreadPoolExecutor
 import bpy
 import numpy as np
 
 from .forecast import forecast_grid, learn_air, learn_pace, plan_levels
-from .jobs import Job, on_main, progress, say, StopNow
+from .jobs import draw, helping, on_main, progress, say, StopNow, this_job, wait_for_drawing
 from .result.history import keep_old_shape
 from .result.saved import carry_over, finished_volume, recall, remember, result_object
-from .result.surface import show_result
+from .result.surface import fresh_stress, show_result
 from .scene.areas import read_areas
 from .scene.build import build_problem
 from .scene.lookup import cm3, grams, in_scene, role_objects
@@ -32,7 +32,8 @@ def run(scene, more=0):
         ("voxel", "amount", "min_radius", "iterations", "separate", "use_gpu", "density", "coarse", "goal", "heat", "heat_way",
          "conduct", "balance", "balance_loads", "balance_strength", "printable", "overhang")}, wind=tuple(scene.topo.wind))
     s.voxel, s.amount, s.min_radius = on_main(sizes)(scene.topo)
-    s.limit = on_main(voxel_limit)(s, True)               # once: the run itself uses memory
+    voxels = 0 if more < 0 else forecast_grid(s)          # finishing uses the size saved on the part
+    s.limit = on_main(voxel_limit)(s, True, voxels)       # once: the run itself uses memory
     return timed(work_air(s, more) if s.goal == 'AIR' else finish_saved(s) if more < 0 else work(s, more), more)
 
 
@@ -87,7 +88,7 @@ def shape_air(s, prob, start, tries, read):
 
 
 def work_air(s, more):
-    job = threading.current_thread()
+    job = this_job()
     if not s.use_gpu:
         raise ValueError("Airflow needs the graphics card: turn on Use graphics card")
     if np.linalg.norm(s.wind) < 1e-6:
@@ -117,14 +118,15 @@ def work_air(s, more):
             done += 1
             if new is not None:
                 x, prob.skin = new, prob.exact
-                if isinstance(job, Job):
+                if job:
                     job.latest = prob, x, origin, h, holes
                 if first or on_main(lambda: bpy.context.scene.topo.live)():
-                    show_result(prob, x, origin, h, holes, False)
+                    draw(show_result, prob, x, origin, h, holes, False)
                 first = False
             progress(0.95 * done / (done + max(1, 12 - 0.5 * done)))   # it stops when nothing helps: usually 20 to 30
             say(f"Try {done}. Best so far: drag {drag / bare - 1:+.0%} against the bare object")
             yield
+        wait_for_drawing()
         learn_air()
         done -= not stopped                               # the last one was only a measurement
         remember(prob, x, origin, h, done)
@@ -133,7 +135,7 @@ def work_air(s, more):
     result = "" if drag is None else (f". Drag {drag / bare - 1:+.0%} against the bare object"
                                       f" (drag area {bare / 100:.3g} to {drag / 100:.3g} cm2)")
     if more < 0 or on_main(lambda: bpy.context.scene.topo.auto_finish)():
-        if isinstance(job, Job):
+        if job:
             job.finishing = True
         show_result(prob, x, origin, h, holes, True)
         size = finished_volume()
@@ -147,7 +149,7 @@ def work_air(s, more):
 
 
 def work(s, more):
-    job = threading.current_thread()
+    job = this_job()
     if more:
         grid, place, before = recall()
         plan = [(s.voxel, more, 0.0)]
@@ -155,6 +157,7 @@ def work(s, more):
         plan, before = plan_levels(s), 0
     end, it, stopped, x = before + sum(p[1] for p in plan), 0, False, None
     began, done, read, ahead, kept = time.time(), before, None, None, False
+    saved = began
     if len(plan) > 1:                                     # prepare the small voxels meanwhile
         read = read_areas(types.SimpleNamespace(**{**vars(s), "voxel": plan[0][0]}))
         fine = types.SimpleNamespace(**{**vars(s), "voxel": plan[1][0]})
@@ -165,7 +168,7 @@ def work(s, more):
         try:
             if ahead:
                 new = ahead.result()
-                if s.use_gpu:
+                if s.use_gpu and not new[0].gpu:
                     new[0].use_card()
             else:
                 new = build_problem(types.SimpleNamespace(**{**vars(s), "voxel": h}), read)
@@ -181,7 +184,7 @@ def work(s, more):
             stopped = True
             break
         if not final:
-            ahead = BUILDER.submit(build_problem, fine, read, False)
+            ahead = BUILDER.submit(helping(job), build_problem, fine, read, bool(job))   # only a job can use the card from there
         old = x is not None and (prob.shape, prob.active, x, [*origin, new_h])
         if old and prob.balance and new[0].balance:       # keep leaning the same way
             new[0].balance.kept, new[0].balance.lean = prob.balance.kept, prob.balance.lean
@@ -192,7 +195,7 @@ def work(s, more):
             b, v = prob.balance, np.array(lean[:])
             b.kept, b.lean, b.pull = v[:2], v[2:4], v[4:]
         if final and s.use_gpu:                           # to measure the full block with, later
-            prob.full_inverse = HELPER.submit(prob.coarse_inverse, np.ones(len(prob.solid)))
+            prob.full_matrix = HELPER.submit(prob.coarse_matrix, np.ones(len(prob.solid)))
         if old:
             grid, place = np.zeros(old[0]), old[3]
             grid[old[1]] = old[2]
@@ -213,18 +216,20 @@ def work(s, more):
             if not more and not kept:                     # there is something new to put in its place
                 keep_old_shape()
                 kept = True
-            if isinstance(job, Job):
+            if job:
                 job.latest = prob, x, origin, h, holes
             if on_main(lambda: bpy.context.scene.topo.live)():
-                show_result(prob, x, origin, h, holes, False)
-            if done % 5 == 0:
-                remember(prob, x, origin, h, done)
+                draw(show_result, prob, x, origin, h, holes, False, fresh_stress(prob, h))
+            if time.time() - saved > 2:
+                draw(remember, prob, x, origin, h, done)
+                saved = time.time()
             progress(0.95 * (done - before) / max(1, end - before))
             say(f"Step {done} of up to {end}{size}")
             yield
         if stopped:
             break
         end -= count - it                                 # settled early
+    wait_for_drawing()
     h, it = new_h, done
     remember(prob, x, origin, h, done)
     if not stopped and not more and it >= 5:              # learn this computer's speed
@@ -233,14 +238,14 @@ def work(s, more):
     if on_main(lambda: bpy.context.scene.topo.auto_finish)():
         finish(s, prob, x, origin, new_h, holes, f"{word}, {done} steps")
     else:
-        show_result(prob, x, origin, new_h, holes, False)
+        show_result(prob, x, origin, new_h, holes, False, fresh_stress(prob, new_h))
         say(f"{word}, {done} steps. Not finished yet: run more steps or press Finish part")
 
 
 def finish(s, prob, x, origin, h, holes, word):
     """Drop crumbs, cut the holes cleanly, and measure the part."""
-    job = threading.current_thread()
-    if isinstance(job, Job):
+    job = this_job()
+    if job:
         job.finishing = True
     progress(0.97)
     say(f"{word}. Finishing the part...")
@@ -252,10 +257,11 @@ def finish(s, prob, x, origin, h, holes, word):
                 f"at {prob.printer.degrees:.0f} degrees from the bed. "
                 "Move them closer above the foot, or give more room below them")
     bend = prob.compliance(x, 0.1)
-    loose = show_result(prob, x, origin, h, holes, True)
+    drawing = draw(show_result, prob, x, origin, h, holes, True, fresh_stress(prob, h, True))
+    full = prob.full_block(0.1)                     # meanwhile
+    loose = drawing.result()
     size = finished_volume()
     text = f"{word}. Finished part: {cm3(size)}, {grams(size * s.density)} with solid areas"
-    full = prob.compliance(None, 0.1)
     if prob.conduct:                                      # heat times temperature, over heat
         warm = bend / sum(f.sum() for f in prob.forces) / (prob.conduct * h)
         ends = (("The heat sources are" if len(on_main(role_objects)('LOAD')) else "The part is") + " on average {} degrees warmer than the cold side"

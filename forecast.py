@@ -30,7 +30,7 @@ def step_seconds(s, voxels):
     """Typical time per step, before correcting for how fast this computer really is."""
     solves = max(1, len(role_objects('LOAD'))) if s.separate else 1
     part = 0.65 if s.coarse and voxels >= 60_000 else 1.0 # big voxels do the first steps
-    return (3 if s.goal == 'HEAT' else 1) * part * ((0.05 + 4e-7 * voxels * solves) if s.use_gpu else (0.15 + 5e-5 * voxels * solves))
+    return part * ((0.03 + 1.1e-7 * voxels * solves) if s.use_gpu else (3 if s.goal == 'HEAT' else 1) * (0.15 + 5e-5 * voxels * solves))
 
 
 def air_seconds(s, dims, h):
@@ -59,7 +59,7 @@ def forecast(s):
         return grid, grid, air_seconds(s, dims, h)
     count = min(grid, round(sum(solid_volume(o.data, world(o)) for o in design) / h ** 3))
     pace = getattr(s, "speed_gpu" if s.use_gpu else "speed_cpu", 1)
-    return count, grid, step_seconds(s, count) * pace * s.iterations + 1 + 5e-6 * count
+    return count, grid, step_seconds(s, count) * pace * s.iterations + 0.3 + 6e-7 * count
 
 
 def plan_levels(s):

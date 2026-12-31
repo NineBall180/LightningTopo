@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "lightning_topo"
-version = "1.6.0"
+version = "1.7.0"
 name = "LightningTopo"
 tagline = "A lightning-fast topology optimization extension for Blender"
 maintainer = "NineBall180"

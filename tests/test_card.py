@@ -33,3 +33,30 @@ def test_long_thin_part():
     """Only solvable when no digits get lost while adding up (see GLSL_ADOPT)."""
     slow, fast = beam((200, 8, 10), False), beam((200, 8, 10), True)
     assert np.isclose(slow.compliance(None), fast.compliance(None, 1e-5), rtol=1e-3)
+
+
+def test_coarse_grid_is_inverted():
+    """The card's inverse, against the processor's."""
+    prob = beam((40, 12, 16), True)
+    A = prob.coarse_matrix(np.random.default_rng(1).uniform(0.1, 1, len(prob.solid)))
+    prob.gpu.send_matrix(A)
+    n = len(A) // 3
+    found = np.frombuffer(prob.gpu.buf["Ainv"].read(), np.float32).reshape(3 * n, n, 4)[..., :3].reshape(3 * n, 3 * n)
+    right = np.linalg.inv(A)
+    assert np.allclose(found, right, atol=1e-3 * abs(right).max())
+
+
+def test_reading_back():
+    """The quick way, by a picture, must bring back every bit."""
+    gpu, numbers = beam((4, 4, 4), True).gpu, np.random.default_rng(2).integers(0, 2 ** 32, 70_000, np.uint32)
+    gpu.buf["bits"] = part_of("jobs").on_main(gpu.upload)(numbers)
+    for count in (1, 2048, 2049, 70_000):
+        assert (gpu.read_back("bits", count) == numbers[:count]).all(), count
+
+
+def test_full_block_is_remembered():
+    prob, other = beam((20, 6, 8), True), beam((20, 6, 9), True)
+    first, second = prob.full_block(1e-3), other.full_block(1e-3)
+    assert np.isclose(first, prob.compliance(None, 1e-3), rtol=1e-2) and not np.isclose(first, second, rtol=1e-2)
+    other.compliance = None                               # must not be needed again
+    assert other.full_block(1e-3) == second

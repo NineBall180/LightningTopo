@@ -137,12 +137,19 @@ float fresh(int c, float price) {                        // density at this mate
 """
 GLSL_TRY = """void main() {
   int c = int(gl_GlobalInvocationID.x);
-  part[gl_LocalInvocationIndex] = vec2(c < size.w ? fresh(c, 0.5 * (P[0] + P[1])) : 0.0, 0); add_up();
+  vec2 t = c < size.w ? vec2(fresh(c, mix(P[0], P[1], 1.0 / 3.0)), fresh(c, mix(P[0], P[1], 2.0 / 3.0))) : vec2(0);
+  part[gl_LocalInvocationIndex] = t; add_up();
 }"""
-GLSL_HALVE = """void main() {                              // stage 0 begins the search, 1 narrows it
+GLSL_THIRD = """
+void third(vec2 t) {                                     // keep the third of the prices that the right one is in
+  float a = mix(P[0], P[1], 1.0 / 3.0), b = mix(P[0], P[1], 2.0 / 3.0);
+  if (t.y > penal) P[0] = b; else if (t.x > penal) { P[0] = a; P[1] = b; } else P[1] = a;
+}
+"""
+GLSL_NARROW = GLSL_THIRD + """void main() {                // stage 0 begins the search, 1 narrows it
   if (stage == 0) { P[0] = -100.0; P[1] = 100.0; P[2] = 0.0; return; }
-  float t = 0.0; for (int i = 0; i < count; i++) t += sums[i].x;
-  if (t > penal) P[0] = 0.5 * (P[0] + P[1]); else P[1] = 0.5 * (P[0] + P[1]);
+  vec2 t = vec2(0); for (int i = 0; i < count; i++) t += sums[i];
+  third(t);
 }"""
 GLSL_SETTLE = """void main() {
   int c = int(gl_GlobalInvocationID.x); float change = 0.0;
@@ -162,51 +169,12 @@ GLSL_PACK = """void main() {                               // densities for the 
   int i = int(gl_GlobalInvocationID.x), c = (count + i) * 2;
   if (c < stage) bits[i] = packUnorm2x16(vec2(x[cells[c]], c + 1 < stage ? x[cells[c + 1]] : 0.0));
 }"""
+GLSL_LIFT = """void main() {                               // into a picture: see GpuSolver.read_back
+  int i = int(gl_GlobalInvocationID.x); if (i < count) imageStore(picture, ivec2(i % 2048, i / 2048), uvec4(bits[i]));
+}"""
 GLSL_UPDATE = """void main() {                             // move along p, new residual
   int i = int(gl_GlobalInvocationID.x);
   if (i < count) { int n = int(list[i]); u[n] += S[1] * p[n]; r[n] -= S[1] * q[n]; }
-}"""
-# The coarse grid passes forces across the whole part at once. Down to it, solve, back up.
-GLSL_DOWN = """
-#define SPREAD(at, last, READ) for (int k = max(0, at - grid.w + 1); k < min(last, at + grid.w); k++) \\
-    t += READ.xyz * float(grid.w - abs(k - at)); t /= float(grid.w);
-void main() {                                            // one axis at a time: z, then y, then x
-  int id = int(gl_GlobalInvocationID.x); vec3 t = vec3(0);
-  if (stage == 0) {
-    if (id >= count) return;                             // only where there is material nearby
-    int o = int(spans[id]), line = o / grid.z, at = (o % grid.z) * grid.w;
-    SPREAD(at, size.z, r[line * size.z + k]) lines[o] = vec4(t, 0);
-  } else if (stage == 1) {
-    if (id >= size.x * grid.y * grid.z) return;
-    int z = id % grid.z, at = ((id / grid.z) % grid.y) * grid.w, x = id / (grid.y * grid.z);
-    SPREAD(at, size.y, lines[(x * size.y + k) * grid.z + z]) slices[id] = vec4(t, 0);
-  } else {
-    if (id >= grid.x * grid.y * grid.z) return;
-    int yz = id % (grid.y * grid.z), at = (id / (grid.y * grid.z)) * grid.w;
-    SPREAD(at, size.x, slices[k * grid.y * grid.z + yz]) rc[id] = vec4(t, 0);
-  }
-}"""
-GLSL_COARSE = """void main() {
-  int b = int(gl_GlobalInvocationID.x), n = grid.x * grid.y * grid.z; vec3 t = vec3(0);
-  if (b >= n) return;
-  for (int k = 0; k < n; k++) {
-    int i = b * 3 * n + k; vec3 v = rc[k].xyz;
-    t += vec3(dot(Ainv[i].xyz, v), dot(Ainv[i + n].xyz, v), dot(Ainv[i + 2 * n].xyz, v)); }
-  zc[b] = vec4(t, 0);
-}"""
-GLSL_UP = """void main() {                                 // z = corrected residual, and r.z, r.r
-  int i = int(gl_GlobalInvocationID.x); vec2 s = vec2(0);
-  if (i < count) {
-    int n = int(list[i]);
-    ivec3 c = ivec3(n / (size.y * size.z), (n / size.z) % size.y, n % size.z);
-    ivec3 m = c / grid.w; vec3 f = vec3(c % grid.w) / float(grid.w); vec4 t = vec4(0);
-    for (int a = 0; a < 8; a++) {
-      ivec3 e = ivec3(a >> 2, (a >> 1) & 1, a & 1), k = m + e; vec3 w = mix(1.0 - f, f, vec3(e));
-      if (all(lessThan(k, grid.xyz))) t += w.x * w.y * w.z * zc[(k.x * grid.y + k.y) * grid.z + k.z]; }
-    z[n] = inv[n] * r[n] + t * vec4(greaterThan(inv[n], vec4(0)));
-    s = vec2(dot(z[n], r[n]), dot(r[n], r[n]));
-  }
-  part[gl_LocalInvocationIndex] = s; add_up();
 }"""
 GLSL_TURN = """void main() {                               // next search direction
   int i = int(gl_GlobalInvocationID.x);

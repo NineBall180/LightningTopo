@@ -98,7 +98,8 @@ class TOPO_OT_show(bpy.types.Operator):
 
     def execute(self, context):
         with Running.job.at_home():
-            show_result(*Running.job.latest, False)
+            prob, x, origin, h, holes = Running.job.latest
+            show_result(prob, x, origin, h, holes, False)
         return {'FINISHED'}
 
 

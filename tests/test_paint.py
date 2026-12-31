@@ -27,7 +27,7 @@ def test_even_stress_has_even_colors():
     pts = mid + along.reshape(-1, 1) * way + r * (np.cos(turn).reshape(-1, 1) * side + np.sin(turn).reshape(-1, 1) * np.cross(way, side))
     me = bpy.data.meshes.new("Rod")
     me.from_pydata(pts.tolist(), [], np.arange(len(pts)).reshape(-1, 4).tolist())
-    paint = Paint(prob, x, (0, 0, 0), 1.0, "", 1.0, 'STIFF')
+    paint = Paint(prob, x, prob.stress(1.0), (0, 0, 0), 1.0, "", 1.0, 'STIFF')
     paint.top = 1 / (0.34 * np.pi * r * r)                # between blue and green, where the colors change the most
     paint.on(me)
     color = np.empty(4 * len(me.loops), np.float32)

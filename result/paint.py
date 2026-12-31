@@ -22,14 +22,13 @@ class Paint:
     """Colors by stress: blue = none, green = half, red = the top 1% and above."""
     latest = None
 
-    def __init__(self, prob, x, origin, h, scene, unit, way, quick=False):
+    def __init__(self, prob, x, stress, origin, h, scene, unit, way, quick=False):
         self.scene, self.way, self.prob, self.age = scene, way, weakref.ref(prob), 0
-        weight = np.zeros(prob.shape)
-        weight[prob.active] = np.where(x > 0.3, x ** 3, 0)
-        stress = prob.stress(h)
+        weight, x = np.zeros(prob.shape, np.float32), x.astype(np.float32)
+        weight[prob.active] = np.where(x > 0.3, x * x * x, 0)
         filled = stress[weight > 0.125]
         self.top = float(np.percentile(filled, 99)) if len(filled) else 0.0
-        self.weight, self.total = (np.pad(v, 1).astype(np.float32) for v in (weight, weight * stress))
+        self.weight, self.total = (np.pad(v, 1) for v in (weight, weight * stress))
         self.origin, self.h = np.array(origin) / unit, h / unit     # it colors Blender meshes
         self.quick = None
         if quick:                                         # while it grows: one level between each 8 voxels
@@ -41,10 +40,9 @@ class Paint:
         else:                                             # the steps between voxels show as stripes otherwise
             self.weight, self.total = spread(self.weight), spread(self.total)
 
-    def on(self, me):
-        pts = np.empty(3 * len(me.vertices), np.float32)
-        me.vertices.foreach_get("co", pts)
-        at = (pts.reshape(-1, 3) - self.origin.astype(np.float32)) / np.float32(self.h) + np.float32(0.5)
+    def colors(self, pts):
+        """A color for each point, given in Blender's units."""
+        at = (pts.astype(np.float32) - self.origin.astype(np.float32)) / np.float32(self.h) + np.float32(0.5)
         low = np.clip(np.floor(at).astype(np.int32), 0, np.array(self.weight.shape, np.int32) - 2)
         if self.quick is not None:
             _, m, n = self.weight.shape
@@ -67,7 +65,13 @@ class Paint:
             ramp[:, i] = np.interp(np.linspace(0, 1, 1024), (0, 0.25, 0.5, 0.75, 1), stops)
         if self.quick is not None:                        # linear colors, one per point: Blender copies them as they are
             ramp[:, :3] = np.where(ramp[:, :3] <= 0.04045, ramp[:, :3] / 12.92, ((ramp[:, :3] + 0.055) / 1.055) ** 2.4)
-        rgba = ramp[(level * 1023 + 0.5).astype(np.int32)]
+        return ramp[(level * 1023 + 0.5).astype(np.int32)]
+
+    def on(self, me, rgba=None):
+        if rgba is None:
+            pts = np.empty(3 * len(me.vertices), np.float32)
+            me.vertices.foreach_get("co", pts)
+            rgba = self.colors(pts.reshape(-1, 3))
         layer = me.color_attributes.get("Stress")
         if layer and layer.domain != ('CORNER' if self.quick is None else 'POINT'):
             me.color_attributes.remove(layer)

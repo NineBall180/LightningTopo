@@ -5,6 +5,9 @@ import subprocess, threading, time
 from .lookup import role_objects
 
 
+SAFE = 4_000_000                                         # voxels that always fit
+
+
 def free_memory():
     """Free bytes: (normal memory, memory Windows can still promise, graphics card), None if unknown."""
     ram = promise = card = None
@@ -40,20 +43,22 @@ def memory_now(fresh=False):
 memory_now.last, memory_now.at = (None, None, None), 0
 
 
-def voxel_limit(s, fresh=False):
+def voxel_limit(s, fresh=False, voxels=0):
     """As many voxels as fit in the memory that is free, keeping some for everything else.
     Measured: 300 bytes of normal memory and 270 on the card for each voxel."""
     if s.goal == 'AIR':                                   # the tunnel around it is several times bigger
         return 500_000
     if not s.use_gpu:
         return 1_000_000
+    if voxels and voxels <= SAFE:                         # no need to look: that takes 0.1 s
+        return SAFE
     ram, promise, card = memory_now(fresh)
     if None in (ram, promise, card):
-        return 4_000_000
+        return SAFE
     cases = len(role_objects('LOAD')) if s.separate and s.goal == 'STIFF' else 1
     more = 60 * max(0, cases - 1)
     room = min((ram - 1.2e9) / (380 + more), (promise - 2e9) / (750 + 2 * more), (card - 0.6e9) / (270 + more))
-    return int(min(max(room, 4_000_000), 30_000_000))
+    return int(min(max(room, SAFE), 30_000_000))
 
 
 def check_size(s, voxels):

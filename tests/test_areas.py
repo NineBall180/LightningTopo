@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Your own setup: areas, units and typed sizes."""
-import bpy
+import types
+import bpy, mathutils
+import numpy as np
 from helpers import example, lookup, new_file, optimize, part_of, result
 
 
@@ -72,3 +74,25 @@ def test_lots_of_material():
     s = example('SHELF', 'NORMAL')
     s.fill, s.iterations = 60, 12
     optimize()
+
+
+def test_filling_turned_shapes():
+    """A turned box and a ball, against the formulas for what is inside them."""
+    areas = part_of("scene.areas")
+    lat = areas.Lattice((-1.6, -1.6, -1.6), (41, 41, 41), 0.08)
+    at = lat.points(np.arange(41 ** 3))
+    for kind, turn in (("box", (0.4, 0.3, 0.2)), ("box", (0, 0, 0)), ("ball", (0.1, 0.2, 0))):
+        if kind == "box":
+            bpy.ops.mesh.primitive_cube_add(size=2, rotation=turn)
+        else:
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1, rotation=turn)
+        ob = bpy.context.object
+        bpy.context.view_layer.update()
+        ob.data.transform(ob.matrix_world)                # in the lattice's own units
+        p = np.array([v.co for v in ob.data.vertices])
+        area = types.SimpleNamespace(verts=[mathutils.Vector(v) for v in p], faces=[tuple(f.vertices) for f in ob.data.polygons])
+        found = areas.find_touching(area, lat, False)
+        local = at @ np.array(ob.matrix_world.to_3x3())
+        depth = 1 - (abs(local).max(1) if kind == "box" else np.linalg.norm(local, axis=1))
+        sure = abs(depth) > 0.005
+        assert (found[sure] == (depth > 0)[sure]).all(), (kind, turn)

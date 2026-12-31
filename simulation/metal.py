@@ -3,7 +3,7 @@
 import re
 import gpu
 
-from .shaders import GLSL_ADD_UP, GLSL_HALVE, GLSL_KEEP, GLSL_SETTLE, GLSL_SUM
+from .shaders import GLSL_ADD_UP, GLSL_KEEP, GLSL_NARROW, GLSL_SETTLE, GLSL_SUM, GLSL_THIRD
 
 
 # Blender's Metal has no memory that a work group can share ("part"), so its totals are made by teams of
@@ -26,13 +26,13 @@ METAL_SUM = """void main() {                               // totals -> step siz
   else if (stage == 0) S[1] = t.x > 0.0 ? S[0] / t.x : 0.0;
   else { S[2] = (stage == 1 && S[0] > 0.0) ? t.x / S[0] : 0.0; S[0] = t.x; S[3] = t.y; }
 }"""
-METAL_HALVE = """void main() {                             // stage 0 begins the search, 1 narrows it
-  float t = 0.0; for (int i = int(gl_LocalInvocationIndex); i < count * 8; i += 32) t += sums[i].x;
+METAL_NARROW = GLSL_THIRD + """void main() {               // stage 0 begins the search, 1 narrows it
+  vec2 t = vec2(0); for (int i = int(gl_LocalInvocationIndex); i < count * 8; i += 32) t += sums[i];
   t = simd_sum(t); if (!simd_is_first()) return;
   if (stage == 0) { P[0] = -100.0; P[1] = 100.0; P[2] = 0.0; return; }
-  if (t > penal) P[0] = 0.5 * (P[0] + P[1]); else P[1] = 0.5 * (P[0] + P[1]);
+  third(t);
 }"""
-ONE_TEAM = {GLSL_SUM: METAL_SUM, GLSL_HALVE: METAL_HALVE}
+ONE_TEAM = {GLSL_SUM: METAL_SUM, GLSL_NARROW: METAL_NARROW}
 SWAPS = {GLSL_ADD_UP: METAL_ADD_UP,
          GLSL_SETTLE[GLSL_SETTLE.index("  part["):]: METAL_SETTLE,
          GLSL_KEEP[GLSL_KEEP.index("  if (c == 0)"):]: METAL_KEEP}

@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Turns densities into the part you see"""
-import threading
 import bpy
 import numpy as np
 import openvdb
 
-from ..jobs import Job, on_main, Running
+from ..jobs import on_main, Running, this_job
 from ..scene.lookup import unit
 from ..simulation.voxels import connected
 from ..words import goal_key
@@ -15,7 +14,20 @@ from .paint import Paint
 from .saved import result_object
 
 
-def show_result(prob, x, origin, h, holes, final):
+def fresh_stress(prob, h, final=False):
+    """The stress in every voxel if the next picture needs it, or None. Ask before the next step begins."""
+    if prob.stress is None:                               # airflow: nothing to color
+        return None
+    view, live = on_main(lambda: (bpy.context.scene.topo.view, Running.busy))()
+    if final or view == 'STRESS' and (not live or this_job()):
+        old = Paint.latest
+        if final or not (old and old.prob() is prob and old.age < 4):
+            return prob.stress(h)
+        old.age += 1
+    return None
+
+
+def show_result(prob, x, origin, h, holes, final, stress=None):
     """Turn the voxel densities into a surface. Returns the names of areas left hanging."""
     grid = np.zeros(prob.shape, np.float32)
     skin = getattr(prob, "skin", None)                   # airflow knows its surface more exactly
@@ -56,18 +68,15 @@ def show_result(prob, x, origin, h, holes, final):
             show_result.flip = np.einsum('ij,ij->', a, np.cross(b - a, c - a) + np.cross(c - a, d - a)) < 0
         if show_result.flip:
             quads = quads[:, ::-1]
-    view, live, scene, k, way = on_main(lambda: (bpy.context.scene.topo.view, Running.busy, bpy.context.scene.name,
-                                                 unit(), goal_key(bpy.context.scene.topo)))()
+    view, scene, k, way = on_main(lambda: (bpy.context.scene.topo.view, bpy.context.scene.name,
+                                           unit(), goal_key(bpy.context.scene.topo)))()
     if prob.stress is None:                               # airflow: nothing to color
         Paint.latest, view = None, 'SMOOTH' if view == 'STRESS' else view
-    elif final or (view == 'STRESS' and (not live or isinstance(threading.current_thread(), Job))):
-        old = Paint.latest
-        if final or not (old and old.prob() is prob and old.age < 4):
-            Paint.latest = Paint(prob, x, origin, h, scene, k, way, not final)   # reading it from the card is slow
-        else:
-            old.age += 1
+    elif stress is not None:
+        Paint.latest = Paint(prob, x, stress, origin, h, scene, k, way, not final)
     mark_balance(prob, x, origin, h)
-    place_surface(pts, quads, final, Paint.latest if final or view == 'STRESS' else None)
+    paint, pts = Paint.latest if final or view == 'STRESS' else None, pts / k
+    place_surface(pts, quads, final, paint, paint and paint.colors(pts))
     if view == 'VOXELS':
         full = np.zeros(prob.shape, bool)
         full[prob.active] = x >= 0.5
@@ -94,16 +103,16 @@ def mark_balance(prob, x, origin, h):
 
 
 @on_main
-def place_surface(pts, quads, final, paint):
+def place_surface(pts, quads, final, paint, colors):
     ob = result_object()
     ob.matrix_world.identity()
     me = ob.data
     me.clear_geometry()
-    fill_mesh(me, pts / unit(), quads)
+    fill_mesh(me, pts, quads)
     me.shade_smooth()
     me.update()
     if paint:
-        paint.on(me)
+        paint.on(me, colors)
         ob["topo_stress"], ob["topo_way"] = paint.top, paint.way
     elif "Stress" in me.color_attributes:
         me.color_attributes.remove(me.color_attributes["Stress"])

@@ -86,6 +86,7 @@ class Lattice:
     """Evenly spaced points: origin + (i, j, k) * h."""
     def __init__(self, origin, dims, h):
         self.origin, self.dims, self.h = np.array(origin, float), tuple(int(d) for d in dims), h
+        self.known = {}                                   # what touching() found before
 
     def shifted(self, by):
         return Lattice(self.origin + by, self.dims, self.h)
@@ -100,10 +101,62 @@ class Lattice:
         return a, np.maximum(a, b)
 
 
+def columns(p, lat, inside):
+    """Fill a closed shape made of the triangles p. One line goes up each column of points: between crossings 1 and 2,
+    3 and 4... it is inside. The columns are nudged, so that no line runs along an edge."""
+    h, (z0, tall) = lat.h, (lat.origin[2], lat.dims[2])
+    low, high = lat.span(p.min((0, 1)), p.max((0, 1)))
+    size = high - low
+    a, b, c = p.transpose(1, 0, 2)
+    twice = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    p = p[np.abs(twice) > 1e-12 * h * h]                  # upright ones are only a line, seen from above
+    if not size.all() or not len(p):
+        return
+    twice = twice[np.abs(twice) > 1e-12 * h * h]
+    at = [lat.origin[k] + (np.arange(low[k], high[k]) + nudge) * h for k, nudge in ((0, 3.1e-5), (1, 1.7e-5))]
+    # All pairs of a triangle and a column in the rectangle around it.
+    (i0, i1), (j0, j1) = ([np.searchsorted(at[k], end) for end in (p[:, :, k].min(1), p[:, :, k].max(1))] for k in (0, 1))
+    count = (i1 - i0) * (j1 - j0)
+    one = np.repeat(np.arange(len(p)), count)
+    nth = np.arange(len(one)) - np.repeat(np.cumsum(count) - count, count)
+    x, y = i0[one] + nth // (j1 - j0)[one], j0[one] + nth % (j1 - j0)[one]
+    X, Y, hit, z = at[0][x], at[1][y], np.ones(len(one), bool), 0
+    for k in range(3):                                    # both triangles at an edge do the same sum, so that no
+        r, s = p[:, (k + 1) % 3], p[:, (k + 2) % 3]       # line slips through between them
+        turned = (r[:, 0] > s[:, 0]) | (r[:, 0] == s[:, 0]) & (r[:, 1] > s[:, 1])
+        r, s = np.where(turned[:, None], s, r), np.where(turned[:, None], r, s)
+        side = (s - r)[one, 0] * (Y - r[one, 1]) - (s - r)[one, 1] * (X - r[one, 0])
+        hit &= (side > 0) == ((twice > 0) != turned)[one]
+        z = z + np.where(turned, -p[:, k, 2], p[:, k, 2])[one] * side
+    column, z = (x * size[1] + y)[hit], (z / twice[one])[hit]
+    order = np.lexsort((z, column))
+    column, z = column[order], z[order]
+    new = np.ones(len(z), bool)                           # two faces in the same place count once
+    new[1:] = (np.diff(column) > 0) | (np.diff(z) > h * 1e-4)
+    column, z = column[new], z[new]
+    if not len(z):
+        return
+    first = np.flatnonzero(np.diff(column, prepend=-1))
+    place = np.arange(len(z)) - np.repeat(first, np.diff(first, append=len(z)))
+    start = np.flatnonzero((place[:-1] % 2 == 0) & (column[1:] == column[:-1]))
+    level = np.clip(np.ceil((z - z0) / h), 0, tall).astype(int)
+    total = size[0] * size[1] * (tall + 1)
+    steps = (np.bincount(column[start] * (tall + 1) + level[start], minlength=total)
+             - np.bincount(column[start] * (tall + 1) + level[start + 1], minlength=total))
+    inside[low[0]:high[0], low[1]:high[1]] = np.cumsum(steps.reshape(size[0], size[1], tall + 1), axis=2)[..., :-1] > 0
+
+
 def touching(obj, lat, strict=False):
     """Which lattice points lie inside obj? Open or very thin meshes grab the nearest
     layer, unless strict."""
-    area = obj if isinstance(obj, Area) else Area(obj)
+    if not isinstance(obj, Area):
+        return find_touching(Area(obj), lat, strict)
+    if (obj, strict) not in lat.known:
+        lat.known[obj, strict] = find_touching(obj, lat, strict)
+    return lat.known[obj, strict]
+
+
+def find_touching(area, lat, strict):
     h, faces, inside = lat.h, area.faces, np.zeros(lat.dims, bool)
     if not faces:
         return inside.ravel()
@@ -116,23 +169,9 @@ def touching(obj, lat, strict=False):
     v = np.array(area.verts)
     tree, close = BVHTree.FromPolygons(area.verts, faces), np.zeros(lat.dims, bool)
     if closed:
-        # One ray up each column of points: between hits 1 and 2, 3 and 4... it is inside.
-        (i0, j0, k0), (i1, j1, k1) = lat.span(v.min(0), v.max(0))
-        up, floor, z0 = Vector((0, 0, 1)), float(v[:, 2].min()) - h, lat.origin[2]
-        for i in range(i0, i1):
-            X = lat.origin[0] + (i + 3.1e-5) * h          # nudged, so no ray runs along an edge
-            for j in range(j0, j1):
-                q, hits = Vector((X, lat.origin[1] + (j + 1.7e-5) * h, floor)), []
-                while len(hits) < 1000:
-                    hit = tree.ray_cast(q, up)[0]
-                    if hit is None:
-                        break
-                    hits.append(hit.z)
-                    q.z = hit.z + h * 1e-4
-                for a, b in zip(hits[::2], hits[1::2]):
-                    inside[i, j, max(0, math.ceil((a - z0) / h)):max(0, math.ceil((b - z0) / h))] = True
-        # Points lying on the surface also count, so note any that are on a face.
         t = v[np.array([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])]
+        columns(t, lat, inside)
+        # Points lying on the surface also count, so note any that are on a face.
         n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
         n /= np.maximum(np.linalg.norm(n, axis=1), 1e-30)[:, None]
         lo, hi = lat.span(t.min(1) - 0.01 * h, t.max(1) + 0.01 * h)

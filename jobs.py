@@ -6,6 +6,7 @@ card: functions marked @on_main are handed over to the main thread, which runs t
 pieces from a modal operator's timer (Job.serve). tests/test_threads.py checks this.
 """
 import functools, queue, threading, time, traceback
+from concurrent.futures import Future, ThreadPoolExecutor
 import bpy
 
 
@@ -17,11 +18,28 @@ class StopNow(Exception):
     """Esc was pressed: leave the current step unfinished."""
 
 
+def this_job():
+    """The job that the current thread works for, or None."""
+    me = threading.current_thread()
+    return me if isinstance(me, Job) else getattr(me, "job", None)
+
+
+def helping(job):
+    """A way to call functions on another thread as part of this job, so that they may use @on_main."""
+    def call(f, *args):
+        threading.current_thread().job = job
+        try:
+            return f(*args)
+        finally:
+            threading.current_thread().job = None
+    return call
+
+
 def on_main(f):
     @functools.wraps(f)
     def call(*args, **kwargs):
-        job = threading.current_thread()
-        if not isinstance(job, Job):
+        job = this_job()
+        if not job:
             return f(*args, **kwargs)
         done, box = threading.Event(), {}
         job.tasks.put((functools.partial(f, *args, **kwargs), box, done))
@@ -35,8 +53,8 @@ def on_main(f):
 
 
 def check_stop():
-    job = threading.current_thread()
-    if isinstance(job, Job):
+    job = this_job()
+    if job:
         if job.dead:
             raise Abandoned
         if job.stop and not job.finishing:
@@ -55,11 +73,14 @@ class Job(threading.Thread):
         self.stop = self.dead = self.finishing = False
         self.error, self.latest, self.scene = "", None, scene
         self.progress = 0.0                               # 0 to 1, for the bar in the panel
+        self.artist = ThreadPoolExecutor(1)               # see draw()
+        self.drawing = None
 
     def run(self):
         try:
             for _ in self.work:
                 pass
+            wait_for_drawing()
         except Abandoned:
             pass
         except StopNow:                                   # before there was anything to show
@@ -69,6 +90,8 @@ class Job(threading.Thread):
         except Exception as e:
             traceback.print_exc()
             self.error = f"Something went wrong: {e}"
+        finally:
+            self.artist.shutdown()
 
     def serve(self, seconds):
         """Main thread: do what the job asks for, but only for a moment."""
@@ -92,10 +115,29 @@ class Job(threading.Thread):
             done.set()
 
 
+def draw(f, *args):
+    """Do this on a second thread, while the job carries on with its next step. One at a time: it waits for the last."""
+    job = this_job()
+    if job:
+        wait_for_drawing()
+        job.drawing = job.artist.submit(helping(job), f, *args)
+        return job.drawing
+    done = Future()                                       # from a script: right now
+    done.set_result(f(*args))
+    return done
+
+
+def wait_for_drawing():
+    job = this_job()
+    if job and job.drawing:
+        last, job.drawing = job.drawing, None
+        last.result()
+
+
 def progress(part):
     """How far the job is, from 0 to 1."""
-    job = threading.current_thread()
-    if isinstance(job, Job):
+    job = this_job()
+    if job:
         job.progress = min(1.0, max(job.progress, part))
 
 

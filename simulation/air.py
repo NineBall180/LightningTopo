@@ -16,17 +16,23 @@ const ivec3 C[19] = ivec3[](ivec3(0), ivec3(1,0,0), ivec3(-1,0,0), ivec3(0,1,0),
 float W(int q) { return q == 0 ? 1.0 / 3.0 : q < 7 ? 1.0 / 18.0 : 1.0 / 36.0; }
 float calm(int q, float rho, vec3 u) {
   float a = dot(vec3(C[q]), u); return W(q) * rho * (1.0 + 3.0 * a + 4.5 * a * a - 1.5 * dot(u, u)); }
+#define RANGE 3.0
+// Two numbers share each uint: moving them to and from memory is what takes the time. Only how far each is from
+// still air is kept, so that 16 bits are plenty. Opposite ways go together.
+#define KEEP(c, NEW) vec2 two = vec2(0); for (int q = 0; q < 19; q++) { two[(q + 1) & 1] = ((NEW) / W(q) - 1.0) / RANGE + 0.5; \\
+    if ((q & 1) == 0) f1[((q + 1) >> 1) * size.w + c] = packUnorm2x16(two); }
 """
 GLSL_BLOW = GLSL_AIR + """void main() {                 // one moment of moving air (lattice Boltzmann)
   int c = int(gl_GlobalInvocationID.x); if (c >= size.w) return;
   ivec3 e = ivec3(c / (size.y * size.z), (c / size.z) % size.y, c % size.z);
   vec3 wind = vec3(windx, windy, windz);
   if (stage == 1 || any(equal(e, ivec3(0))) || any(equal(e, size.xyz - 1))) {   // steady wind all round
-    for (int q = 0; q < 19; q++) f1[q * size.w + c] = calm(q, 1.0, wind);
+    KEEP(c, calm(q, 1.0, wind))
     if (stage == 1) { speed[c] = 1.0; drag[c] = 0.0; } return; }
   float f[19]; float rho = 0.0; vec3 m = vec3(0);
   for (int q = 0; q < 19; q++) {
-    f[q] = f0[q * size.w + c - (C[q].x * size.y + C[q].y) * size.z - C[q].z];
+    uint two = f0[((q + 1) >> 1) * size.w + c - (C[q].x * size.y + C[q].y) * size.z - C[q].z];
+    f[q] = W(q) * (1.0 + RANGE * (float((q & 1) == 1 ? two & 0xffffu : two >> 16) / 65535.0 - 0.5));
     rho += f[q]; m += f[q] * vec3(C[q]); }
   vec3 u = m / rho; mat3 P = mat3(0);
   for (int q = 0; q < 19; q++) { vec3 d = vec3(C[q]); P += (f[q] - calm(q, rho, u)) * outerProduct(d, d); }
@@ -35,7 +41,8 @@ GLSL_BLOW = GLSL_AIR + """void main() {                 // one moment of moving 
   float block = wall[c]; vec3 v = u * (1.0 - block);     // material holds the air still
   for (int q = 0; q < 19; q++) { vec3 d = vec3(C[q]);
     float rest = dot(d, P * d) - (P[0][0] + P[1][1] + P[2][2]) / 3.0;
-    f1[q * size.w + c] = calm(q, rho, v) + (1.0 - block) * (1.0 - 1.0 / tau) * W(q) * 4.5 * rest; }
+    f[q] = calm(q, rho, v) + (1.0 - block) * (1.0 - 1.0 / tau) * W(q) * 4.5 * rest; }
+  KEEP(c, f[q])
   speed[c] = mix(speed[c], dot(v, v) / dot(wind, wind), penal);
   drag[c] = mix(drag[c], rho * block * dot(u, wind) / length(wind), penal);
 }"""
@@ -51,7 +58,7 @@ class Wind(GpuSolver):
     """A wind tunnel around the design space. Air is simulated on a grid of the same voxels."""
     own = None
     SPEED = 0.1                                           # voxels per moment
-    USUAL = 1.2e9 if sys.platform != "darwin" else 3e8    # voxels per second, until it is measured. The Mac number is an M1's
+    USUAL = 2.4e9 if sys.platform != "darwin" else 3e8    # voxels per second, until it is measured. The Mac number is an M1's
     moved = spent = 0                                     # voxels and seconds in this run
 
     @on_main
@@ -62,12 +69,12 @@ class Wind(GpuSolver):
             b = self.build
             Wind.own = {"blow": b(GLSL_BLOW, "size stage penal windx windy windz", "f0 f1 wall speed drag"),
                         "wall": b(GLSL_SET_WALL, "count", "wall x cells"),
-                        "look": b(GLSL_LOOK, "count", "looks speed drag cells")}
+                        "look": b(GLSL_LOOK, "count", "looks speed drag cells"), **self.lift()}
         self.shaders, (before, self.grid) = Wind.own, tunnel(shape, wind)
         self.n, self.batch = int(np.prod(self.grid)), 4
         at = np.argwhere(active) + before
         self.count = len(at)
-        self.buf = {k: self.upload(np.zeros(19 * self.n, np.float32)) for k in ("f0", "f1")}
+        self.buf = {k: self.upload(np.zeros(10 * self.n, np.uint32)) for k in ("f0", "f1")}
         for k in ("wall", "speed", "drag"):
             self.buf[k] = self.upload(np.zeros(self.n, np.float32))
         self.buf["x"] = self.upload(np.zeros(max(4, self.count), np.float32))
@@ -106,7 +113,7 @@ class Wind(GpuSolver):
     def look(self):
         """Average speed squared (1 = open wind) and drag in every usable voxel."""
         self.go("look", -(-self.count // 256), count=self.count)
-        both = np.frombuffer(self.buf["looks"].read(), np.float32).reshape(-1, 2)[:self.count].copy()
+        both = self.read_back("looks", 2 * self.count).view(np.float32).reshape(-1, 2)
         if not np.isfinite(both).all():
             raise ValueError("The airflow became unstable. Try bigger voxels, or more room around the object")
         return both[:, 0], both[:, 1]
@@ -143,30 +150,31 @@ class Fairing:
         thing[prob.active] = prob.solid
         lined = np.zeros(len(cells), bool)
         lined[ok] = thing[tuple(at[ok].T)]
-        self.size, self.lined, seen, self.slices = size, lined.reshape(size), {}, []
-        for i in np.flatnonzero(self.lined.any((1, 2))):
-            key = self.lined[i].tobytes()
-            if key not in seen:
-                seen[key] = inside_depth(self.lined[i])
-            self.slices.append((i, seen[key], seen[key].max()))
-        self.radius = max(r for _, _, r in self.slices)
+        self.size, self.lined, same = size, lined.reshape(size), {}
+        for i in np.flatnonzero(self.lined.any((1, 2))):  # slices with the same outline go together
+            same.setdefault(self.lined[i].tobytes(), []).append(i)
+        self.outlines = [(np.array(at), inside_depth(self.lined[at[0]])) for at in same.values()]
+        self.radius = max(depth.max() for _, depth in self.outlines)
         back = (np.argwhere(prob.active) - middle) @ turn.T + (size - 1) / 2
         low, self.back = np.floor(back + 1e-6).astype(int), []   # blend the 8 nearest, so slanted wind stays smooth
         for corner in CORNERS:
             share = np.prod(np.where(corner, back - low, 1 - back + low), axis=1)
             if share.max() > 1e-3:
-                self.back.append((share.astype(np.float32), tuple(np.clip(low + corner, 0, size - 1).T)))
+                self.back.append((share.astype(np.float32), np.ravel_multi_index(np.clip(low + corner, 0, size - 1).T, size)))
 
     def shape(self, nose, tail, power):
         """Densities. Nose and tail lengths are in outline half-widths."""
         best, along = np.full(self.size, -1.0, np.float32), np.arange(self.size[0])
-        for i, depth, r in self.slices:
-            for t in along:
-                d = (i - t) / max(nose * r, 1e-6) if t < i else (t - i) / max(tail * r, 1e-6)
+        for at, depth in self.outlines:
+            r, after = depth.max(), np.searchsorted(at, along, 'right')
+            for t, n in enumerate(after):                 # only the nearest slice on either side counts
+                d = (t - at[n - 1]) / max(tail * r, 1e-6) if n else 1
                 if d < 1:
-                    shrink = 1 - math.sqrt(1 - d * d) if t < i else d ** power
-                    np.maximum(best[t], depth - r * shrink, out=best[t])
-        x = 0.5 + sum(share * best[at] for share, at in self.back)
+                    np.maximum(best[t], depth - r * d ** power, out=best[t])
+                d = (at[n] - t) / max(nose * r, 1e-6) if n < len(at) else 1
+                if d < 1:
+                    np.maximum(best[t], depth - r * (1 - math.sqrt(1 - d * d)), out=best[t])
+        x = 0.5 + sum(share * best.ravel()[at] for share, at in self.back)
         x[self.solid] = np.maximum(x[self.solid], 1)
         self.prob.exact = x                               # not cut off at 0 and 1: gives a surface without ripples
         return np.clip(x, 0, 1)

@@ -92,5 +92,5 @@ def optimize(prob, amount, radius, max_iter, x=None, extra=0.0, soft=3.0):
         yield it, x, change
         if (not resume or soft < 3) and penal == 3.0 and spare == 0 and (
                 not prob.balance or prob.balance.off == 0) and (
-                change < 0.03 or np.abs(x - before).sum() / x.sum() < 0.007):
+                change < 0.03 or np.abs(x - before).mean() < 0.007 * x.mean()):
             return                                        # settled: more steps gain a percent or so
