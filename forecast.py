@@ -8,7 +8,7 @@ from .jobs import on_main
 from .scene.lookup import role_objects, solid_volume, world
 from .scene.memory import check_size
 from .scene.sizes import sizes
-from .simulation.air import tunnel, Wind
+from .simulation.air import facing, Trial, tunnel, Wind
 
 
 @on_main
@@ -20,11 +20,30 @@ def learn_pace(s, prob, seconds):
         bpy.context.scene.topo.speed_cpu = pace
 
 
+@on_main
+def learn_air():
+    if Wind.spent > 1:                                    # shorter says little
+        bpy.context.scene.topo.speed_air = Wind.moved / Wind.spent
+
+
 def step_seconds(s, voxels):
     """Typical time per step, before correcting for how fast this computer really is."""
     solves = max(1, len(role_objects('LOAD'))) if s.separate else 1
     part = 0.65 if s.coarse and voxels >= 60_000 else 1.0 # big voxels do the first steps
     return (3 if s.goal == 'HEAT' else 1) * part * ((0.05 + 4e-7 * voxels * solves) if s.use_gpu else (0.15 + 5e-5 * voxels * solves))
+
+
+def air_seconds(s, dims, h):
+    """Typical time for all the tries. Wide objects are tried in voxels twice the size (see shape_air in run.py)."""
+    way = np.array(s.wind) / max(np.linalg.norm(s.wind), 1e-9)
+    moments = (np.dot(np.abs(way), dims) + 0.5 * dims.max()) / Wind.SPEED
+    radius = max((np.ptp([facing(way)[1:] @ np.array(world(o) @ Vector(c)) for c in o.bound_box], axis=0).min() / 2 / h
+                  for role in ('SOLID', 'LOAD', 'FIXED') for o in role_objects(role)), default=0) if way.any() else 0
+    tries = min(s.iterations, 30)                         # it stops when nothing helps: usually 20 to 30
+    work = tries * 1.6 + 2.5
+    work = 3.2 + work / 16 if radius >= Trial.WIDE + 0.5 else work
+    return float(np.prod(np.array(tunnel(dims, way)[1], float)) * moments * work / (getattr(s, "speed_air", 0) or Wind.USUAL)
+                 + 0.15 * tries)
 
 
 def forecast(s):
@@ -37,10 +56,7 @@ def forecast(s):
     grid = int(np.maximum(1, np.round((pts.max(0) - pts.min(0)) / h)).prod())
     if s.goal == 'AIR':
         dims = np.maximum(1, np.round((pts.max(0) - pts.min(0)) / h)).astype(int)
-        way = np.array(s.wind) / max(np.linalg.norm(s.wind), 1e-9)
-        across = (np.dot(np.abs(way), dims) + 0.5 * dims.max()) / Wind.SPEED
-        moments = across * (3.2 + (min(s.iterations, 25) * 1.6 + 2.5) / 16)
-        return grid, grid, float(np.prod(np.array(tunnel(dims, way)[1], float)) * moments / 1.2e9 + 0.15 * min(s.iterations, 25))
+        return grid, grid, air_seconds(s, dims, h)
     count = min(grid, round(sum(solid_volume(o.data, world(o)) for o in design) / h ** 3))
     pace = getattr(s, "speed_gpu" if s.use_gpu else "speed_cpu", 1)
     return count, grid, step_seconds(s, count) * pace * s.iterations + 1 + 5e-6 * count

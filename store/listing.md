@@ -40,6 +40,6 @@ LightningTopo grows light, organic parts. Mark what is held still and what pushe
 ### Good to know
 
 - It needs Blender 5.3 or newer and a graphics card with compute shaders. If your card can't run it, Strong and Heat also work without: untick **Use graphics card** under Advanced. That is much slower.
-- Tested on Windows with an NVIDIA RTX 2070. macOS, Linux, and AMD and Intel cards have not been tested yet, so reports are welcome.
+- Tested on Windows with an NVIDIA RTX 2070, and on macOS with an Apple M1. Linux, and AMD and Intel cards have not been tested yet, so reports are welcome.
 - It saves only the STL file you ask for, and never goes online. On NVIDIA cards it runs the driver's own `nvidia-smi` tool to see how much memory is free.
 - Results are a design aid. Test a part before you trust it with anything that matters.

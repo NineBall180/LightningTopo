@@ -6,6 +6,7 @@ import numpy as np
 
 from ..jobs import check_stop, on_main
 from .elements import E_MIN, H_MIN, KE, KH, MOVED_P, MOVED_U, write_bend
+from .metal import for_metal, on_metal, TEAMS
 from .shaders import (
     GLSL_ADD_UP, GLSL_ADOPT, GLSL_APPLY, GLSL_BEGIN, GLSL_BELOW, GLSL_BLUR, GLSL_COARSE, GLSL_COUNTER,
     GLSL_DIAG, GLSL_DOWN, GLSL_ENERGY, GLSL_EVEN, GLSL_FALL, GLSL_HALF, GLSL_HALVE, GLSL_KEEP,
@@ -99,7 +100,7 @@ class GpuSolver:
         self.buf["list"] = self.upload(np.zeros(4, np.uint32))
         self.buf["cells"] = self.upload(np.zeros(4, np.uint32))
         self.buf["bits"] = self.upload(np.zeros(131072, np.uint32))
-        self.buf["sums"] = self.upload(np.zeros((max(self.nn, self.nc) // 256 + 2, 2), np.float32))
+        self.buf["sums"] = self.upload(np.zeros(((max(self.nn, self.nc) // 256 + 2) * (TEAMS if on_metal() else 1), 2), np.float32))
         self.buf["S"], self.buf["P"] = (self.upload(np.zeros(n, np.float32)) for n in (4, 16))
 
     @staticmethod
@@ -124,6 +125,8 @@ class GpuSolver:
 
     @staticmethod
     def build(source, constants, buffers, local=256):
+        if on_metal():
+            source, local = for_metal(source, local)
         info = gpu.types.GPUShaderCreateInfo()
         info.local_group_size(local)
         for c in constants.split():
