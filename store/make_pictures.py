@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Makes the icon and the wide picture for the extension's page, from real runs:
+"""Makes the icon for the extension's page, from a real run. The featured picture was rendered by hand.
 
-    blender -b --factory-startup -P store/make_pictures.py -- icon featured"""
-import math, pathlib, sys
+    blender -b --factory-startup -P store/make_pictures.py"""
+import pathlib, sys
 import bpy, bmesh
 from mathutils import Vector
 
 here = pathlib.Path(__file__).parent
 sys.path.insert(0, str(here.parent / "tests"))
-from helpers import close, example, new_file, optimize, part_of, result
+from helpers import close, new_file, optimize, part_of, result
 
 BOLT = [(0.12, 2.0), (-0.62, 0.86), (-0.10, 0.86), (-0.30, 0.0), (0.62, 1.22), (0.08, 1.22), (0.52, 2.0)]
 
@@ -97,43 +97,5 @@ def icon():
     shoot(here / "icon.png", 256, 256, (0.9, -6, 1.7), (0, 0, 1.0), wide=2.16, clear=True, colour='OBJECT')
 
 
-def featured():
-    parts = []
-    for kind, x, turn in (('SHELF', -2.5, -38), ('BRIDGE', -0.05, -28), ('CHIP', 2.45, 20)):
-        new_file()
-        example(kind, 'FINE')
-        print(kind, optimize())
-        part = finished(kind)
-        path = str(pathlib.Path(bpy.app.tempdir) / f"{kind}.blend")
-        bpy.data.libraries.write(path, {part})
-        parts.append((path, kind, x, turn))
-    new_file()
-    scene = bpy.context.scene
-    for o in list(scene.objects):
-        bpy.data.objects.remove(o)
-    for path, kind, x, turn in parts:
-        with bpy.data.libraries.load(path) as (there, here_):
-            here_.objects = [kind]
-        ob = here_.objects[0]
-        scene.collection.objects.link(ob)
-        pts = [Vector(c) for c in ob.bound_box]
-        low, high = (Vector([f(p[i] for p in pts) for i in range(3)]) for f in (min, max))
-        ob.data.transform(__import__("mathutils").Matrix.Translation(-(low + high) / 2))
-        ob.location, ob.rotation_euler.z = (x, 0, 0), math.radians(turn)
-        if kind == 'BRIDGE':
-            ob.scale = [1.15] * 3
-    for words, size, z, colour in (("LightningTopo", 0.62, 1.62, (1, 1, 1, 1)),
-                                   ("Grow light, organic parts on your graphics card", 0.21, 1.27, (0.55, 0.57, 0.62, 1))):
-        text = bpy.data.objects.new(words, bpy.data.curves.new(words, 'FONT'))
-        text.data.body, text.data.size, text.data.align_x = words, size, 'CENTER'
-        me = bpy.data.meshes.new_from_object(text)
-        me.color_attributes.new("Colour", 'BYTE_COLOR', 'CORNER').data.foreach_set("color_srgb", colour * len(me.loops))
-        text = bpy.data.objects.new(words, me)
-        text.location, text.rotation_euler.x = (0, 0, z), math.radians(73)
-        scene.collection.objects.link(text)
-    shoot(here / "featured.png", 1920, 1080, (0, -15, 4.6), (0, 0, 0.3), lens=72)
-
-
-for name in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ("icon", "featured"):
-    globals()[name]()
+icon()
 close()
