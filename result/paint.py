@@ -6,6 +6,18 @@ import numpy as np
 from ..simulation.elements import CORNERS
 
 
+def spread(v, times=4):
+    """Share each voxel's value with its neighbours, once more for each time."""
+    for _ in range(times):
+        for ax in range(3):
+            low, high = (tuple(cut if i == ax else slice(None) for i in range(3)) for cut in (slice(None, -1), slice(1, None)))
+            wide = v * 2
+            wide[high] += v[low]
+            wide[low] += v[high]
+            v = wide * np.float32(0.25)
+    return v
+
+
 class Paint:
     """Colours by stress: blue = none, green = half, red = the top 1% and above."""
     latest = None
@@ -26,6 +38,8 @@ class Paint:
                 a, b = (tuple(cut if i == ax else slice(None) for i in range(3)) for cut in (slice(None, -1), slice(1, None)))
                 w, t = w[a] + w[b], t[a] + t[b]
             self.quick = (t / np.maximum(w, 1e-9) * (w > 1e-9)).ravel()
+        else:                                             # the steps between voxels show as stripes otherwise
+            self.weight, self.total = spread(self.weight), spread(self.total)
 
     def on(self, me):
         pts = np.empty(3 * len(me.vertices), np.float32)
