@@ -1,0 +1,25 @@
+schema_version = "1.0.0"
+
+id = "topology_optimizer"
+version = "1.2.1"
+name = "Topology Optimizer"
+tagline = "A lightning-fast topology optimization extension for Blender"
+maintainer = "NineBall180"
+type = "add-on"
+tags = ["Modeling", "Mesh", "Physics"]
+blender_version_min = "5.3.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Save the finished part as an STL file"
+
+[build]
+paths_exclude_pattern = [
+  "__pycache__/",
+  "/.git/",
+  "/.gitignore",
+  "/README.md",
+  "/docs/",
+  "/dist/",
+  "/*.zip",
+]
