@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Every example must grow into one connected part."""
+import bpy
+import numpy as np
+from helpers import example, lookup, new_file, optimize, part_of, result
+
+
+def grow(goal):
+    for kind in part_of("ui.examples").EXAMPLES[goal]:
+        new_file()
+        s = example(kind)
+        size = max(max(o.dimensions) for o in lookup.role_objects('DESIGN'))
+        assert abs(size - 2) < 1e-4, f"{kind} should be as big as the startup cube, not {size}"
+        status = optimize()
+        assert "NOT ATTACHED" not in status, f"{kind}: {status}"
+        assert result()["topo_seconds"] > 0
+        s.view = 'VOXELS'
+        blocks = lookup.in_scene("Voxel View").data
+        assert not any(p.use_smooth for p in blocks.polygons), "voxels should be flat"
+
+
+def test_strong():
+    grow('STIFF')
+
+
+def test_heat():
+    grow('HEAT')
+
+
+def test_hook_at_every_detail():
+    s = example('HOOK')
+    for s.detail in ('DRAFT', 'NORMAL', 'FINE'):
+        status = optimize()
+        assert "NOT ATTACHED" not in status, f"{s.detail}: {status}"
+
+
+def test_same_shape_in_millimetres():
+    sizes = []
+    for scale in (1.0, 0.001):
+        new_file(scale=scale)
+        example('SHELF')
+        optimize()
+        sizes.append(np.array(result().dimensions) / max(lookup.role_objects('DESIGN')[0].dimensions))
+    assert np.allclose(*sizes, atol=0.02), sizes
+
+
+def test_hot_is_red():
+    example('CHIP')
+    optimize()
+    part, chip = result(), lookup.role_objects('FIXED')[0]
+    middle = chip.matrix_world.translation
+    spot = min(part.data.vertices, key=lambda v: (part.matrix_world @ v.co - middle).length).index
+    corner = next(l.index for l in part.data.loops if l.vertex_index == spot)
+    red, _, blue, _ = part.data.color_attributes["Stress"].data[corner].color_srgb
+    assert red > 0.7 > 0.3 > blue, (red, blue)

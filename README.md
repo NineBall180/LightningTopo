@@ -1,4 +1,4 @@
-# Topology Optimizer
+# LightningTopo
 
 A lightning-fast topology optimization extension for Blender.
 
@@ -34,10 +34,24 @@ macOS, Linux and other graphics cards have not been tested yet.
 
 Results are a design aid. Test a part before you trust it with anything that matters.
 
-## Build
+## Code
+
+| Folder or file | What it does |
+| --- | --- |
+| `simulation/` | The maths: solver, shaders, balance, printing without supports, wind tunnel |
+| `scene/` | From Blender objects to voxels |
+| `result/` | From densities back to a mesh, with its colours and history |
+| `ui/` | Panel, buttons, settings, examples and viewport drawing |
+| `run.py` | A run from start to finished part |
+| `jobs.py` | The background thread that keeps Blender responsive |
+| `old_files.py` | Looks after files made with early versions |
+| `tests/` | Tests that run inside Blender |
+
+Build the zip, or run the tests (they need a graphics card and take about two minutes):
 
 ```
 blender --command extension build
+blender -b --factory-startup -P tests/run_tests.py
 ```
 
 ## License
