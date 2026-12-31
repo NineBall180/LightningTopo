@@ -196,6 +196,10 @@ class TOPO_PT_panel(bpy.types.Panel):
                 note(lay, context, f"Up to {cm3(amount)} ({grams(amount * s.density)}), plus the solid areas")
             lay.label(text="Detail")
             lay.row().prop(s, "detail", expand=True)
+            if s.goal != 'AIR':
+                lay.prop(s, "strut", slider=True)
+                if design and s.detail == 'DRAFT' and s.strut < 2.3 and radius < 1.51 * voxel:
+                    note(lay, context, "Draft voxels are too big for struts this thin. Pick Normal or Fine", 'INFO')
         else:
             lay.prop(s, "amount")
             note(lay, context, f"Up to {grams(amount * s.density)}, plus the solid areas")

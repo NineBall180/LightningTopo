@@ -8,7 +8,9 @@ Tags, tagline, license, version and permissions come from `blender_manifest.toml
 | Featured image | `featured.png` |
 | Preview 1, "Bridge at 5% material, colored by stress" | `preview-1.png` |
 | Preview 2, "A bowl that balances over a narrow foot" | `preview-2.png` |
-| Preview 3, "Two clicks to a finished shelf bracket, in real time" | `preview-3.mp4` |
+| Preview 3, "A shelf bracket in real time: 3 seconds, then finer with thinner struts" | `preview-3.mp4` |
+| Preview 4, "A heat sink grows from a hot chip, in real time" | `preview-4.mp4` |
+| Preview 5, "A round pole becomes a wing with 35% less drag, in real time" | `preview-5.mp4` |
 
 ## Description (paste this)
 
@@ -29,6 +31,7 @@ A shelf bracket made of 256,000 voxels takes 4.3 seconds. That is over 100 times
 - Start from one of 11 examples, or mark your own objects as the design space, fixed areas and loads.
 - Keep areas solid, or keep them empty for screws and tools.
 - Push with a force, with pressure on every face, or with an object's own weight.
+- Choose the strut radius: many thin struts, or a few thick ones.
 - Balance a part over its foot, so it stands by itself.
 - Ask for a shape that 3D prints without supports.
 - Stop at any time, and improve the shape from where it stopped.

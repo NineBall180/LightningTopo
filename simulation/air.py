@@ -132,7 +132,7 @@ class Fairing:
     """The object with a rounded nose upwind and a tapering tail downwind. Every slice of
     the object casts its own outline both ways, shrinking inward, so any shape works."""
     def __init__(self, prob, way):
-        self.active, self.solid = prob.active, prob.solid
+        self.prob, self.active, self.solid = prob, prob.active, prob.solid
         turn = facing(way)
         middle = (np.array(prob.shape) - 1) / 2
         size = np.ceil(np.abs(turn) @ (np.array(prob.shape) - 1) - 1e-6).astype(int) + 1
@@ -166,9 +166,10 @@ class Fairing:
                 if d < 1:
                     shrink = 1 - math.sqrt(1 - d * d) if t < i else d ** power
                     np.maximum(best[t], depth - r * shrink, out=best[t])
-        x = np.clip(0.5 + sum(share * best[at] for share, at in self.back), 0, 1)
-        x[self.solid] = 1
-        return x
+        x = 0.5 + sum(share * best[at] for share, at in self.back)
+        x[self.solid] = np.maximum(x[self.solid], 1)
+        self.prob.exact = x                               # not cut off at 0 and 1: gives a surface without ripples
+        return np.clip(x, 0, 1)
 
     def with_volume(self, nose, power, voxels):
         """The tail as long as the material allows."""

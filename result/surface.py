@@ -18,7 +18,8 @@ from .saved import result_object
 def show_result(prob, x, origin, h, holes, final):
     """Turn the voxel densities into a surface. Returns the names of areas left hanging."""
     grid = np.zeros(prob.shape, np.float32)
-    grid[prob.active] = x
+    skin = getattr(prob, "skin", None)                   # airflow knows its surface more exactly
+    grid[prob.active] = x if skin is None else skin
     loose = []
     if final:                                             # drop floating crumbs
         seed = np.zeros(prob.shape, bool)

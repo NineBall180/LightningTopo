@@ -13,7 +13,7 @@ DETAIL = {'DRAFT': 50_000, 'NORMAL': 200_000, 'FINE': 1_000_000}   # voxels in t
 def auto_sizes(s):
     """(voxel size, material, strut radius) that suit the design space, or None without one."""
     design = role_objects('DESIGN')
-    key = (s.goal, s.detail, s.fill, unit(), tuple((o.name, len(o.data.vertices), *map(tuple, o.matrix_world)) for o in design))
+    key = (s.goal, s.detail, s.fill, s.strut, unit(), tuple((o.name, len(o.data.vertices), *map(tuple, o.matrix_world)) for o in design))
     if key == auto_sizes.last[0] and time.time() - auto_sizes.last[1] < 1:
         return auto_sizes.last[2]
     out = None
@@ -29,7 +29,9 @@ def auto_sizes(s):
         if s.goal != 'AIR':                               # a thin plate needs a few layers
             h = min(h, max(size.min() / 4, h / 4 ** (1 / 3)))
         h = max(h, (block / (450_000 if s.goal == 'AIR' else 3_500_000)) ** (1 / 3))
-        out = tuple(float(f"{v:.4g}") for v in (h, s.fill / 100 * solid / 1000, max(1.5 * h, 0.04 * solid ** (1 / 3))))
+        # Struts are measured in Normal's voxels, so they are just as thick at every detail that can show them.
+        radius = max(1.5 * h, s.strut * (solid / DETAIL['NORMAL']) ** (1 / 3))
+        out = tuple(float(f"{v:.4g}") for v in (h, s.fill / 100 * solid / 1000, radius))
     auto_sizes.last = (key, time.time(), out)
     return out
 

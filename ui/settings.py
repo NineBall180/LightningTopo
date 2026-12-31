@@ -94,6 +94,10 @@ class TopoSettings(bpy.types.PropertyGroup):
         update=lambda self, context: redraw_views(),
         description="Material to spend on the struts, as a share of the design space. Fixed, load and Keep "
                     "solid areas come on top. Lower is lighter, higher is stiffer.")
+    strut: FloatProperty(name="Strut radius (x)", default=2.34, min=1.5, max=10, precision=1, step=10,
+        update=lambda self, context: redraw_views(),
+        description="How thick the branches are. Lower = many thin struts, higher = fewer, thicker ones, which need more material. Counted in "
+                    "voxels of the Normal detail, so that the part looks alike at every detail")
     goal: EnumProperty(name="Goal", default='STIFF', update=lambda self, context: goal_changed(self, context), items=[
         ('STIFF', "Strong", "Carry the loads with as little bending as possible"),
         ('HEAT', "Heat", "Carry heat away through tree-like branches"),

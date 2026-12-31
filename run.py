@@ -116,7 +116,7 @@ def work_air(s, more):
                 break
             done += 1
             if new is not None:
-                x = new
+                x, prob.skin = new, prob.exact
                 if isinstance(job, Job):
                     job.latest = prob, x, origin, h, holes
                 if first or on_main(lambda: bpy.context.scene.topo.live)():
@@ -154,7 +154,7 @@ def work(s, more):
     else:
         plan, before = plan_levels(s), 0
     end, it, stopped, x = before + sum(p[1] for p in plan), 0, False, None
-    began, done, read, ahead, rough, kept = time.time(), before, None, None, None, False
+    began, done, read, ahead, kept = time.time(), before, None, None, False
     if len(plan) > 1:                                     # prepare the small voxels meanwhile
         read = read_areas(types.SimpleNamespace(**{**vars(s), "voxel": plan[0][0]}))
         fine = types.SimpleNamespace(**{**vars(s), "voxel": plan[1][0]})
@@ -181,7 +181,7 @@ def work(s, more):
             stopped = True
             break
         if not final:
-            ahead, rough = BUILDER.submit(build_problem, fine, read, False), (new[0], h)
+            ahead = BUILDER.submit(build_problem, fine, read, False)
         old = x is not None and (prob.shape, prob.active, x, [*origin, new_h])
         if old and prob.balance and new[0].balance:       # keep leaning the same way
             new[0].balance.kept, new[0].balance.lean = prob.balance.kept, prob.balance.lean
@@ -191,8 +191,8 @@ def work(s, more):
         if lean:                                          # carry on leaning as before
             b, v = prob.balance, np.array(lean[:])
             b.kept, b.lean, b.pull = v[:2], v[2:4], v[4:]
-        if final and rough and s.use_gpu:                           # to measure the full block with, later
-            rough[0].full_inverse = HELPER.submit(rough[0].coarse_inverse, np.ones(len(rough[0].solid)))
+        if final and s.use_gpu:                           # to measure the full block with, later
+            prob.full_inverse = HELPER.submit(prob.coarse_inverse, np.ones(len(prob.solid)))
         if old:
             grid, place = np.zeros(old[0]), old[3]
             grid[old[1]] = old[2]
@@ -231,13 +231,13 @@ def work(s, more):
         learn_pace(s, prob, (time.time() - began) / it)
     word = "Stopped" if stopped else "Done"
     if on_main(lambda: bpy.context.scene.topo.auto_finish)():
-        finish(s, prob, x, origin, new_h, holes, f"{word}, {done} steps", rough)
+        finish(s, prob, x, origin, new_h, holes, f"{word}, {done} steps")
     else:
         show_result(prob, x, origin, new_h, holes, False)
         say(f"{word}, {done} steps. Not finished yet: run more steps or press Finish part")
 
 
-def finish(s, prob, x, origin, h, holes, word, rough=None):
+def finish(s, prob, x, origin, h, holes, word):
     """Drop crumbs, cut the holes cleanly, and measure the part."""
     job = threading.current_thread()
     if isinstance(job, Job):
@@ -255,10 +255,7 @@ def finish(s, prob, x, origin, h, holes, word, rough=None):
     loose = show_result(prob, x, origin, h, holes, True)
     size = finished_volume()
     text = f"{word}. Finished part: {cm3(size)}, {grams(size * s.density)} with solid areas"
-    if rough:                                             # a full block needs no fine detail
-        full = rough[0].compliance(None, 0.1) * h / rough[1]
-    else:
-        full = prob.compliance(None, 0.1)
+    full = prob.compliance(None, 0.1)
     if prob.conduct:                                      # heat times temperature, over heat
         warm = bend / sum(f.sum() for f in prob.forces) / (prob.conduct * h)
         ends = (("The heat sources are" if len(on_main(role_objects)('LOAD')) else "The part is") + " on average {} degrees warmer than the cold side"
@@ -275,7 +272,7 @@ def finish(s, prob, x, origin, h, holes, word, rough=None):
     short = f"{warm:.3g} degrees" if prob.conduct else f"{full / bend:.0%} stiff"
     on_main(lambda: result_object().__setitem__("topo_note", f"{grams(size * s.density)}, {short}"))()
     say(f"{text}. {result}{note}" + (
-        f". NOT ATTACHED: {', '.join(loose)}. Raise Material, or remove what you do not need" if loose else ""))
+        f". NOT ATTACHED: {', '.join(loose)}. Raise Material, lower Strut radius, or remove what you do not need" if loose else ""))
 
 
 def finish_saved(s):

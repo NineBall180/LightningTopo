@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Every example must grow into one connected part."""
+import re
 import numpy as np
 from helpers import example, lookup, new_file, optimize, part_of, result
 
@@ -31,6 +32,13 @@ def test_hook_at_every_detail():
     for s.detail in ('DRAFT', 'NORMAL', 'FINE'):
         status = optimize()
         assert "NOT ATTACHED" not in status, f"{s.detail}: {status}"
+
+
+def test_improve_is_measured_the_same_way():
+    """The first run once compared with a full block in bigger voxels, so improving seemed to make the part weaker."""
+    example('SHELF', 'NORMAL')
+    first, second = (int(re.search(r"(\d+)% as stiff", optimize(more=n))[1]) for n in (0, 5))
+    assert abs(first - second) <= 1, (first, second)
 
 
 def test_same_shape_in_millimeters():
