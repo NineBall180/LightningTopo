@@ -32,8 +32,8 @@ For your own part, use **New** or **Selected** to mark the design space, the fix
 
 ## Requirements
 
-Blender 5.3 or newer, and a graphics card with compute shaders. Tested on Windows with an NVIDIA RTX 2070.
-macOS, Linux and other graphics cards have not been tested yet.
+Blender 5.3 or newer, and a graphics card with compute shaders. Tested on Windows with an NVIDIA RTX 2070,
+and on macOS with an Apple M1. Linux and other graphics cards have not been tested yet.
 
 Results are a design aid. Test a part before you trust it with anything that matters.
 
