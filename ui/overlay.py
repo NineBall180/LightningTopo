@@ -12,12 +12,12 @@ from ..words import RESULT
 from .settings import match_shading
 
 
-def draw_lines(lines, colour, width):
+def draw_lines(lines, color, width):
     if lines:
         sh = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
         sh.uniform_float("viewportSize", gpu.state.viewport_get()[2:])
         sh.uniform_float("lineWidth", width)
-        sh.uniform_float("color", colour)
+        sh.uniform_float("color", color)
         batch_for_shader(sh, 'LINES', {"pos": lines}).draw(sh)
 
 
@@ -56,7 +56,7 @@ def draw_arrows():
             arrow(o.matrix_world @ (sum((Vector(c) for c in o.bound_box), Vector()) / 8), push_way(o).normalized(), size)
     part = in_scene(RESULT)
     if goal == 'STIFF' and bpy.context.scene.topo.balance and part and "topo_middle" in part:
-        x, y, z, floor = part["topo_middle"]              # plumb line through the centre of mass
+        x, y, z, floor = part["topo_middle"]              # plumb line through the center of mass
         mark = [Vector((x, y, z)), Vector((x, y, floor - size * 0.1))]
         for v in (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))):
             mark += [Vector((x, y, z)) - v * size * 0.1, Vector((x, y, z)) + v * size * 0.1]

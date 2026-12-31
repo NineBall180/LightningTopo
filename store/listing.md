@@ -6,7 +6,7 @@ Tags, tagline, license, version and permissions come from `blender_manifest.toml
 | --- | --- |
 | Icon (256 x 256 PNG) | `icon.png` |
 | Featured image | `featured.png` |
-| Preview 1, "Bridge at 5% material, coloured by stress" | `preview-1.png` |
+| Preview 1, "Bridge at 5% material, colored by stress" | `preview-1.png` |
 | Preview 2, "A bowl that balances over a narrow foot" | `preview-2.png` |
 | Preview 3, "Two clicks to a finished shelf bracket, in real time" | `preview-3.mp4` |
 
@@ -32,7 +32,7 @@ A shelf bracket made of 256,000 voxels takes 4.3 seconds. That is over 100 times
 - Balance a part over its foot, so it stands by itself.
 - Ask for a shape that 3D prints without supports.
 - Stop at any time, and improve the shape from where it stopped.
-- See it smooth, as voxels, or coloured by stress. Put the stress colours in the part's material to render them.
+- See it smooth, as voxels, or colored by stress. Put the stress colors in the part's material to render them.
 - Go back to earlier shapes, which are kept in their own collection.
 - Export the finished part as an STL file.
 
@@ -44,7 +44,7 @@ A shelf bracket made of 256,000 voxels takes 4.3 seconds. That is over 100 times
 
 ### Good to know
 
-- It needs Blender 5.3 or newer and a graphics card with compute shaders. If your card can't run it, Strong and Heat also work without: untick **Use graphics card** under Advanced. That is much slower.
+- It needs Blender 5.3 or newer and a graphics card with compute shaders. If your card can't run it, Strong and Heat also work without: uncheck **Use graphics card** under Advanced. That is much slower.
 - Tested on Windows with an NVIDIA RTX 2070, and on macOS with an Apple M1. Linux, and AMD and Intel cards have not been tested yet, so reports are welcome.
 - It saves only the STL file you ask for, and never goes online. On NVIDIA cards it runs the driver's own `nvidia-smi` tool to see how much memory is free.
 - Results are a design aid. Test a part before you trust it with anything that matters.

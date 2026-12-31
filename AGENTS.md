@@ -25,20 +25,20 @@ The tests need a graphics card. Always pass `--factory-startup`, so they never t
 | `run.py` | One run, from the marked areas to the finished part |
 | `jobs.py` | The background thread and `@on_main` |
 | `forecast.py` | Voxel count, time estimate, and the coarse-then-fine plan |
-| `simulation/` | The maths. `gpu_solver.py` drives the shaders in `shaders.py`, which `metal.py` rewrites for Macs; `optimizer.py` moves the material |
+| `simulation/` | The math. `gpu_solver.py` drives the shaders in `shaders.py`, which `metal.py` rewrites for Macs; `optimizer.py` moves the material |
 | `scene/` | Finds the marked areas, picks sizes, and turns objects into voxels |
-| `result/` | Turns voxels back into a mesh, with colours, views and history |
+| `result/` | Turns voxels back into a mesh, with colors, views and history |
 | `ui/` | Panel, buttons, settings, examples and drawing in the 3D view |
-| `words.py` | Names and colours of the areas |
+| `words.py` | Names and colors of the areas |
 | `docs/`, `store/`, `tests/` | Not in the zip |
 
 ## Rules
 
 - **Threads:** a run works in a background thread that may only do sums with numpy. Anything that uses `bpy` or `gpu`
   goes in a function marked `@on_main`. `tests/test_threads.py` fails if this is broken.
-- **Units:** the maths is in millimetres and newtons. Convert with `unit()` and `world()` from `scene/lookup.py`.
+- **Units:** the math is in millimeters and newtons. Convert with `unit()` and `world()` from `scene/lookup.py`.
 - **Finding objects:** look in the current scene with `role_objects()` and `in_scene()`, never in all of `bpy.data`.
-- **Graphics card first:** never fall back to the processor by yourself. The user has to untick "Use graphics card".
+- **Graphics card first:** never fall back to the processor by yourself. The user has to uncheck "Use graphics card".
 - **Macs:** Blender's Metal has no `shared` memory, `precise` or `outerProduct`. `metal.py` replaces them, so a shader that
   adds up in a new way needs a Metal version there too. `tests/test_card.py` checks the answers.
 - **Shader numbers:** pass plain `float` and `int` to the shaders. Blender refuses numpy's.
@@ -54,7 +54,7 @@ The tests need a graphics card. Always pass `--factory-startup`, so they never t
 
 ## Adding an example
 
-Add it to `EXAMPLES` in `ui/examples.py`, in millimetres. The panel and `tests/test_examples.py` pick it up by themselves.
+Add it to `EXAMPLES` in `ui/examples.py`, in millimeters. The panel and `tests/test_examples.py` pick it up by themselves.
 
 ## Releasing
 

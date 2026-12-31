@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Keeps the centre of mass above the foot"""
+"""Keeps the center of mass above the foot"""
 import numpy as np
 
 
 class Balance:
-    """Keeps the centre of mass above the foot, in two ways. Material is made dearer on the
+    """Keeps the center of mass above the foot, in two ways. Material is made more expensive on the
     heavy side. And weight on the light side becomes worth something by itself, more so the
     further out, so the body swells that way. Both change after every step until it balances."""
     def __init__(self, active, solid, foot, loads, strength=0.0):
@@ -33,14 +33,14 @@ class Balance:
         return 2 ** (self.lean @ self.side) * np.where(out > 0, np.minimum(0.95, np.minimum(1, 5 * out / worth) * (0.5 * worth + out)), 0)
 
     def middle(self, x, extra=()):
-        """Centre of mass from above, in voxels."""
+        """Center of mass from above, in voxels."""
         total, moment = float(x.sum()), (self.side @ x + float(x.sum())) * self.half
         for w, a, b in [*self.loads, *extra]:
             total, moment = total + w, moment + w * np.array([a, b])
         return moment / total
 
     def outside(self, x, size=1.0, extra=()):
-        """How far, and which way, the centre of mass is from the foot (shrunk to size)."""
+        """How far, and which way, the center of mass is from the foot (shrunk to size)."""
         c, mid = self.middle(x, extra), self.hull.mean(0)
         return c - nearest(mid + (self.hull - mid) * size, c)
 
@@ -56,7 +56,7 @@ class Balance:
             if self.outside(x) @ way > 1e-6:
                 raise ValueError("This cannot balance, even with all the material on the light side. Raise Material, "
                                  "widen or move the foot, give more room opposite the load"
-                                 + (", or untick Count the loads' weight too" if self.loads else ""))
+                                 + (", or uncheck Count the loads' weight too" if self.loads else ""))
 
     def expect(self, x, body):
         """Allow for what finishing will change: from densities x to solid voxels body."""

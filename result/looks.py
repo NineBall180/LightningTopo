@@ -4,7 +4,7 @@ import bpy, bmesh
 
 from ..jobs import on_main
 from ..scene.lookup import in_scene, role_objects, unit
-from ..words import BLOCKS, goal_key, RESULT, role_colour, ROLES
+from ..words import BLOCKS, goal_key, RESULT, role_color, ROLES
 from .meshes import block_faces, fill_mesh, watertight
 from .paint import Paint
 from .saved import recall, result_object
@@ -13,14 +13,14 @@ from .saved import recall, result_object
 AREA_LOOK = "TO See-through "
 
 
-def tint(ob, colour, name):
-    """Stress view shows vertex colours, and there only a material can make an area see-through.
+def tint(ob, color, name):
+    """Stress view shows vertex colors, and there only a material can make an area see-through.
     It is set on the object, so the mesh keeps its own. False: it would hide what is behind it."""
     if ob.data.color_attributes:
         return False
     m = bpy.data.materials.get(AREA_LOOK + name) or bpy.data.materials.new(AREA_LOOK + name)
-    if any(abs(a - b) > 1e-4 for a, b in zip(m.diffuse_color, colour)):
-        m.diffuse_color = colour
+    if any(abs(a - b) > 1e-4 for a, b in zip(m.diffuse_color, color)):
+        m.diffuse_color = color
     try:
         if not ob.material_slots:
             ob.data.materials.append(None)
@@ -36,14 +36,14 @@ def tint(ob, colour, name):
 
 def show_areas(s):
     """Areas are see-through. Loads and fixed areas turn to wireframe while their exact shapes are
-    on the part, or its stress colours are on show."""
+    on the part, or its stress colors are on show."""
     if s.id_data != bpy.context.scene:
         return
     stress, part = s.view == 'STRESS', in_scene(RESULT)
     for role in ('FIXED', 'LOAD', 'SOLID', 'EMPTY'):
         look = {'FIXED': 'LOAD', 'LOAD': 'FIXED'}.get(role, role) if goal_key(s) == 'HEAT' else role
         for o in role_objects(role):
-            clear = tint(o, role_colour(s, role), ROLES[look][1])
+            clear = tint(o, role_color(s, role), ROLES[look][1])
             wire = stress and not clear
             if role in ('FIXED', 'LOAD'):
                 wire = wire or s.exact or stress and part is not None

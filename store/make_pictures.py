@@ -14,7 +14,7 @@ BOLT = [(0.12, 2.0), (-0.62, 0.86), (-0.10, 0.86), (-0.30, 0.0), (0.62, 1.22), (
 
 
 def finished(name):
-    """A plain copy of the part, with its colours, that stays when the next example comes."""
+    """A plain copy of the part, with its colors, that stays when the next example comes."""
     ev = result().evaluated_get(bpy.context.evaluated_depsgraph_get())
     me = bpy.data.meshes.new_from_object(ev)
     me.materials.clear()
@@ -47,7 +47,7 @@ def prism(name, role, outline, thick, inside=None):
 
 
 def inset(points, by):
-    """The same outline, moved inwards."""
+    """The same outline, moved inward."""
     out, n = [], len(points)
     area = sum(points[i][0] * points[(i + 1) % n][1] - points[(i + 1) % n][0] * points[i][1] for i in range(n))
     for i in range(n):
@@ -59,7 +59,7 @@ def inset(points, by):
     return out
 
 
-def shoot(path, w, h, location, target, lens=None, wide=None, clear=False, colour='VERTEX'):
+def shoot(path, w, h, location, target, lens=None, wide=None, clear=False, color='VERTEX'):
     scene = bpy.context.scene
     cam = bpy.data.objects.new("Shot", bpy.data.cameras.new("Shot"))
     scene.collection.objects.link(cam)
@@ -74,7 +74,7 @@ def shoot(path, w, h, location, target, lens=None, wide=None, clear=False, colou
     r.image_settings.file_format, r.image_settings.color_mode = 'PNG', 'RGBA' if clear else 'RGB'
     r.filepath, scene.view_settings.view_transform = str(path), 'Standard'
     scene.display.render_aa = '32'
-    look.color_type, look.show_cavity, look.show_shadows = colour, True, False
+    look.color_type, look.show_cavity, look.show_shadows = color, True, False
     look.background_type, look.background_color = 'VIEWPORT', (0.03, 0.032, 0.038)
     bpy.ops.render.render(write_still=True)
 
@@ -94,7 +94,7 @@ def icon():
         o.hide_render = True
     bolt.color = (1, 0.8, 0.12, 1)
     bpy.context.scene.collection.objects.link(bolt)
-    shoot(here / "icon.png", 256, 256, (0.9, -6, 1.7), (0, 0, 1.0), wide=2.16, clear=True, colour='OBJECT')
+    shoot(here / "icon.png", 256, 256, (0.9, -6, 1.7), (0, 0, 1.0), wide=2.16, clear=True, color='OBJECT')
 
 
 icon()

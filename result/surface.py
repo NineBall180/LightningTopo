@@ -49,7 +49,7 @@ def show_result(prob, x, origin, h, holes, final):
     pts, quads = vdb.convertToQuads(0.5)
     pts = (np.asarray(pts, float) - 0.5) * h + origin
     quads = np.asarray(quads)
-    if len(quads):                                        # make normals point outwards
+    if len(quads):                                        # make normals point outward
         if show_result.flip is None:                      # always the same way, so look once
             a, b, c, d = (pts[quads[:, i]] for i in range(4))
             show_result.flip = np.einsum('ij,ij->', a, np.cross(b - a, c - a) + np.cross(c - a, d - a)) < 0
@@ -57,7 +57,7 @@ def show_result(prob, x, origin, h, holes, final):
             quads = quads[:, ::-1]
     view, live, scene, k, way = on_main(lambda: (bpy.context.scene.topo.view, Running.busy, bpy.context.scene.name,
                                                  unit(), goal_key(bpy.context.scene.topo)))()
-    if prob.stress is None:                               # airflow: nothing to colour
+    if prob.stress is None:                               # airflow: nothing to color
         Paint.latest, view = None, 'SMOOTH' if view == 'STRESS' else view
     elif final or (view == 'STRESS' and (not live or isinstance(threading.current_thread(), Job))):
         old = Paint.latest
@@ -78,7 +78,7 @@ show_result.flip = None
 
 @on_main
 def mark_balance(prob, x, origin, h):
-    """Note where the centre of mass is, for the line in the 3D view."""
+    """Note where the center of mass is, for the line in the 3D view."""
     ob, b = result_object(), getattr(prob, "balance", None)
     if b:
         body = (x >= 0.5).astype(np.float32)

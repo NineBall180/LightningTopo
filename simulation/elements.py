@@ -50,7 +50,7 @@ H_MIN = 1e-3      # empty space carries a little heat, so branches can find thei
 # "list" holds the nodes near material; the solver skips all others.
 def write_bend(numbers):
     """Shader code for the force on node n from its 8 voxels. Written out in full, so that
-    each of its 26 neighbours is read only once and equal stiffness numbers are shared."""
+    each of its 26 neighbors is read only once and equal stiffness numbers are shared."""
     code = ["vec3 pull(int n) {",
             "  ivec3 c = ivec3(n / (size.y * size.z), (n / size.z) % size.y, n % size.z), e;",
             "  int sx = size.y * size.z, sy = size.z, last = size.w - 1; vec3 f = vec3(0), v;"]
@@ -81,6 +81,6 @@ def write_bend(numbers):
     return "\n".join(code + ["  return f;", "}", ""])
 
 
-# Movement relative to a neighbour. U + L together hold the answer in double-like precision.
+# Movement relative to a neighbor. U + L together hold the answer in double-like precision.
 MOVED_P = "#define MOVED(m, n) (p[m].xyz - p[n].xyz)\n"
 MOVED_U = "#define MOVED(m, n) ((U[m].xyz - U[n].xyz) + (L[m].xyz - L[n].xyz))\n"

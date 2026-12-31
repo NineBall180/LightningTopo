@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""What the areas and goals are called, and their colours"""
+"""What the areas and goals are called, and their colors"""
 
-ROLES = {  # role: (collection, label, viewport colour)
+ROLES = {  # role: (collection, label, viewport color)
     'DESIGN': ("TO Design Space", "Design space", (0.6, 0.6, 0.6, 1.0)),
     'FIXED':  ("TO Fixed",        "Fixed",        (0.1, 0.35, 1.0, 0.55)),
     'LOAD':   ("TO Loads",        "Load",         (1.0, 0.15, 0.1, 0.55)),
@@ -43,7 +43,7 @@ def role_help(s, role):
     return ROLE_HELP.get((goal_key(s), role)) or ROLE_HELP[role]
 
 
-def role_colour(s, role):
+def role_color(s, role):
     """Blue is held still and red pushes; but with heat, red is always the hot end."""
     return ROLES[{'FIXED': 'LOAD', 'LOAD': 'FIXED'}.get(role, role) if goal_key(s) == 'HEAT' else role][2]
 

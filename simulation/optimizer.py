@@ -7,7 +7,7 @@ from .voxels import whole
 
 
 def cone_filter(active, radius):
-    """Weighted neighbour average; stops struts getting thinner than the radius."""
+    """Weighted neighbor average; stops struts getting thinner than the radius."""
     R = int(math.ceil(radius)) - 1
     offs = [(i, j, k, radius - math.sqrt(i*i + j*j + k*k))
             for i in range(-R, R+1) for j in range(-R, R+1) for k in range(-R, R+1)]

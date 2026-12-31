@@ -89,7 +89,7 @@ def shape_air(s, prob, start, tries, read):
 def work_air(s, more):
     job = threading.current_thread()
     if not s.use_gpu:
-        raise ValueError("Airflow needs the graphics card: tick Use graphics card")
+        raise ValueError("Airflow needs the graphics card: turn on Use graphics card")
     if np.linalg.norm(s.wind) < 1e-6:
         raise ValueError("Set a wind direction")
     check_size(s, forecast_grid(s))
@@ -269,8 +269,8 @@ def finish(s, prob, x, origin, h, holes, word, rough=None):
         result = f"{full / bend:.0%} as stiff as a solid block"
         if prob.balance:
             off = np.linalg.norm(prob.balance.outside((x >= 0.5).astype(np.float32))) * h
-            result += (". Balanced: the centre of mass is above the foot" if off < 0.01 else
-                       f". NOT BALANCED: the centre of mass is {off:.1f} mm outside the foot. Raise Balance strength "
+            result += (". Balanced: the center of mass is above the foot" if off < 0.01 else
+                       f". NOT BALANCED: the center of mass is {off:.1f} mm outside the foot. Raise Balance strength "
                        "or Max steps, or give more room on the light side")
     short = f"{warm:.3g} degrees" if prob.conduct else f"{full / bend:.0%} stiff"
     on_main(lambda: result_object().__setitem__("topo_note", f"{grams(size * s.density)}, {short}"))()

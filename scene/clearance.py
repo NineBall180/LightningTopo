@@ -45,7 +45,7 @@ def update_clearances(s):
             areas[o["topo_load"]] = o
         else:
             bpy.data.objects.remove(o)
-    colour = ROLES['EMPTY'][2]
+    color = ROLES['EMPTY'][2]
     for load in loads:
         push = push_way(load).normalized()                # reach just past the design space
         ends = [-(o.matrix_world @ Vector(c)).dot(push) for o in role_objects('DESIGN') for c in o.bound_box]
@@ -56,7 +56,7 @@ def update_clearances(s):
             ob = areas[load] = bpy.data.objects.new(f"Keep clear: {load.name}", me)
             ob["topo_load"] = load
             role_collection('EMPTY', True).objects.link(ob)
-            ob.color, ob.hide_render, ob.hide_select = colour, True, True
+            ob.color, ob.hide_render, ob.hide_select = color, True, True
         else:
             old, ob.data = ob.data, me
             bpy.data.meshes.remove(old)

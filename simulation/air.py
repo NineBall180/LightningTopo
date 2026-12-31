@@ -130,7 +130,7 @@ def facing(way):
 
 class Fairing:
     """The object with a rounded nose upwind and a tapering tail downwind. Every slice of
-    the object casts its own outline both ways, shrinking inwards, so any shape works."""
+    the object casts its own outline both ways, shrinking inward, so any shape works."""
     def __init__(self, prob, way):
         self.active, self.solid = prob.active, prob.solid
         turn = facing(way)

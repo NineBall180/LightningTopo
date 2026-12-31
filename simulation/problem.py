@@ -11,7 +11,7 @@ from .printing import Printer
 
 
 HELPER = ThreadPoolExecutor(1)                           # one small job at a time, beside the solver
-ALLOW_CPU = "To run on the processor instead (much slower), untick Use graphics card"
+ALLOW_CPU = "To run on the processor instead (much slower), uncheck Use graphics card"
 
 
 class Problem:

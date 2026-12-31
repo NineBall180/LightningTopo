@@ -17,7 +17,7 @@ GRAVITY = 9.81                                            # N per kg
 
 
 def weigh(obj, me):
-    """(grams, centre of mass in the world) of a solid object, or None if its shape has gaps."""
+    """(grams, center of mass in the world) of a solid object, or None if its shape has gaps."""
     sides = np.zeros(len(me.loops), int)
     me.loops.foreach_get("edge_index", sides)
     if not len(sides) or (np.bincount(sides, minlength=len(me.edges)) != 2).any():

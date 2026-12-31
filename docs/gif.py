@@ -4,12 +4,12 @@ import struct
 import numpy as np
 
 
-def palette_of(frames, colours=255):
-    """Median cut: split the box of colours with the widest spread until there are enough."""
+def palette_of(frames, colors=255):
+    """Median cut: split the box of colors with the widest spread until there are enough."""
     pixels = np.concatenate([f[::3, ::3].reshape(-1, 3) for f in frames[::max(1, len(frames) // 16)]]).astype(np.int32)
     pixels, count = np.unique(pixels, axis=0, return_counts=True)
     boxes = [(pixels, count)]
-    while len(boxes) < colours:
+    while len(boxes) < colors:
         spread = [np.ptp(p, axis=0).max() * np.sqrt(n.sum()) if len(p) > 1 else 0 for p, n in boxes]
         i = int(np.argmax(spread))
         if not spread[i]:
@@ -23,7 +23,7 @@ def palette_of(frames, colours=255):
 
 
 def nearest(frame, palette, known):
-    """Index of the closest palette colour for every pixel. Colours seen before are remembered."""
+    """Index of the closest palette color for every pixel. Colors seen before are remembered."""
     code = frame.astype(np.int64) @ (65536, 256, 1)
     new = np.unique(code[known[code] < 0])
     for part in np.array_split(new, len(new) // 20000 + 1):

@@ -18,7 +18,7 @@ The solver runs in compute shaders on your graphics card.
 - **Heat:** branching shapes that carry heat away from a hot part, or to a cold side.
 - **Airflow:** adds a nose and tail that lower an object's drag. Good for comparing shapes, not for exact drag numbers.
 - Watch the shape grow, stop at any time, and improve it from where it stopped.
-- See it smooth, as voxels, or coloured by stress. Put the stress colours in the part's material to render them.
+- See it smooth, as voxels, or colored by stress. Put the stress colors in the part's material to render them.
 - Every Optimize keeps the shape before it, in a history collection.
 - Export to STL at the size you choose.
 
@@ -41,9 +41,9 @@ Results are a design aid. Test a part before you trust it with anything that mat
 
 | Folder or file | What it does |
 | --- | --- |
-| `simulation/` | The maths: solver, shaders, balance, printing without supports, wind tunnel |
+| `simulation/` | The math: solver, shaders, balance, printing without supports, wind tunnel |
 | `scene/` | From Blender objects to voxels |
-| `result/` | From densities back to a mesh, with its colours and history |
+| `result/` | From densities back to a mesh, with its colors and history |
 | `ui/` | Panel, buttons, settings, examples and viewport drawing |
 | `run.py` | A run from start to finished part |
 | `jobs.py` | The background thread that keeps Blender responsive |

@@ -31,7 +31,7 @@ def block_faces(full, place):
         for side in (0, 1):
             beside = np.roll(solid, 1 - 2 * side, ax)[1:-1, 1:-1, 1:-1]
             a = np.argwhere(full & ~beside) + side * np.eye(3, dtype=int)[ax]
-            ring = [a, a + u, a + u + v, a + v]           # turned so that it faces outwards
+            ring = [a, a + u, a + u + v, a + v]           # turned so that it faces outward
             quads.append(np.stack([np.ravel_multi_index(c.T, ns) for c in (ring if side else ring[::-1])], 1))
     used, quads = np.unique(np.concatenate(quads), return_inverse=True)
     pts = np.column_stack(np.unravel_index(used, ns)) * place[3] + np.array(place[:3])

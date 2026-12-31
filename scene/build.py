@@ -95,7 +95,7 @@ def build_problem(s, read=None, card=True):
             if o.no_weight:
                 raise ValueError(f"'{o.name}' cannot be weighed: its shape has gaps. Close it, or type in a force instead")
             f[m] = np.array(o.to_force) / m.sum()         # total force shared evenly
-            if o.weight:                                  # tilted, so it acts through the centre of mass
+            if o.weight:                                  # tilted, so it acts through the center of mass
                 at = nodes.points(np.flatnonzero(m))[:, :2]
                 mid = at.mean(0)
                 at = at - mid

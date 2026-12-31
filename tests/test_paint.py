@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The stress colours"""
+"""The stress colors"""
 from helpers import *
 
 Paint, Problem = part_of("result.paint").Paint, part_of("simulation.problem").Problem
 
 
-def test_even_stress_has_even_colours():
-    """A slanted rod, pulled at one end, has the same stress all over. Its voxels have steps, so its colours had stripes."""
+def test_even_stress_has_even_colors():
+    """A slanted rod, pulled at one end, has the same stress all over. Its voxels have steps, so its colors had stripes."""
     shape, r, way = (64, 34, 34), 5.0, np.array((1, 0.25, 0.1))
     way, mid, nodes = way / np.linalg.norm(way), np.array(shape) / 2, tuple(n + 1 for n in shape)
 
@@ -28,9 +28,9 @@ def test_even_stress_has_even_colours():
     me = bpy.data.meshes.new("Rod")
     me.from_pydata(pts.tolist(), [], np.arange(len(pts)).reshape(-1, 4).tolist())
     paint = Paint(prob, x, (0, 0, 0), 1.0, "", 1.0, 'STIFF')
-    paint.top = 1 / (0.34 * np.pi * r * r)                # between blue and green, where the colours change the most
+    paint.top = 1 / (0.34 * np.pi * r * r)                # between blue and green, where the colors change the most
     paint.on(me)
-    colour = np.empty(4 * len(me.loops), np.float32)
-    me.color_attributes["Stress"].data.foreach_get("color_srgb", colour)
-    varies = colour.reshape(-1, 4).std(0).max()
-    assert varies < 0.06, f"the colours vary by {varies:.3f}"
+    color = np.empty(4 * len(me.loops), np.float32)
+    me.color_attributes["Stress"].data.foreach_get("color_srgb", color)
+    varies = color.reshape(-1, 4).std(0).max()
+    assert varies < 0.06, f"the colors vary by {varies:.3f}"

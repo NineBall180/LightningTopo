@@ -8,7 +8,7 @@ from mathutils import Matrix, Vector
 
 from ..result.looks import show_areas
 from ..scene.lookup import role_collection, role_objects, roomy, same_name, unit
-from ..words import RESULT, role_colour, role_help, role_word, ROLES
+from ..words import RESULT, role_color, role_help, role_word, ROLES
 from .settings import match_shading
 
 
@@ -17,7 +17,7 @@ def give_role(ob, role):
     for c in list(ob.users_collection):
         c.objects.unlink(ob)
     col.objects.link(ob)
-    ob.color, ob.hide_render = role_colour(scene.topo, role), True
+    ob.color, ob.hide_render = role_color(scene.topo, role), True
     ob.display_type = 'WIRE' if role == 'DESIGN' else 'TEXTURED'
     show_areas(scene.topo)
     if not scene.topo.is_property_set("auto"):            # now saved, so this is a new-style scene
@@ -140,7 +140,7 @@ class TOPO_OT_area(bpy.types.Operator):
                 if self.role in ('FIXED', 'LOAD'):        # a pad on the floor, or on the top
                     half.z = min(half.z / 2, (hi.z - lo.z) / 4)
                 if at.length < 1e-9:
-                    # Somewhere useful: the middle first, then towards the corners.
+                    # Somewhere useful: the middle first, then toward the corners.
                     x, y = ((0, 0), (1, 1), (-1, -1), (1, -1), (-1, 1))[len(role_objects(self.role)) % 5]
                     at, room = (lo + hi) / 2, (hi - lo) / 2 - half
                     at.x, at.y = at.x + x * 0.9 * max(room.x, 0), at.y + y * 0.9 * max(room.y, 0)
@@ -151,5 +151,5 @@ class TOPO_OT_area(bpy.types.Operator):
             if self.role == 'DESIGN' and not design:
                 clear_the_view(context, ob)
         context.view_layer.update()
-        match_shading(True)                               # so each kind of area shows its colour
+        match_shading(True)                               # so each kind of area shows its color
         return {'FINISHED'}

@@ -21,7 +21,7 @@ def spell(secs):
 
 
 def note(lay, context, text, icon='NONE'):
-    """Small grey text, wrapped to the width of the sidebar."""
+    """Small gray text, wrapped to the width of the sidebar."""
     room = max(18, int(context.region.width / (6.6 * context.preferences.system.ui_scale)) - 7 - 3 * (icon != 'NONE'))
     col, first = lay.column(align=True), True
     col.scale_y = 0.75
@@ -144,7 +144,7 @@ class TOPO_PT_panel(bpy.types.Panel):
         for role in need:
             area(lay, role)
         if s.goal == 'AIR':
-            lay.label(text="The wind blows towards")
+            lay.label(text="The wind blows toward")
             col = lay.column(align=True)
             for i, axis in enumerate("XYZ"):
                 col.prop(s, "wind", index=i, text=axis)
@@ -251,13 +251,13 @@ class TOPO_PT_panel(bpy.types.Panel):
                 row.prop_enum(s, "view", v, text=text, icon=icon)
         if s.view == 'STRESS' and s.goal != 'AIR':
             top = f"{part.get('topo_stress', 0):.2g}"
-            note(lay, context, "Press Finish part to work out the colours" if not painted else
+            note(lay, context, "Press Finish part to work out the colors" if not painted else
                  f"Red is the hot part. Blue is {top} degrees cooler" if heat and part.get("topo_way") == 'HEAT' else
                  f"Blue is the cold side. Red is {top} degrees warmer" if heat else
                  f"Blue works least, red works hardest ({top} MPa or more)")
             if painted:
                 on = stress_node(part) is not None
-                lay.operator("topo.colour", text="Used in material" if on else "Use in material", icon='MATERIAL', depress=on)
+                lay.operator("topo.color", text="Used in material" if on else "Use in material", icon='MATERIAL', depress=on)
                 if on:
                     note(lay, context, "Shows in Material Preview, Rendered view and renders")
         if not part.get("topo_finished", True) or not painted and s.goal != 'AIR':

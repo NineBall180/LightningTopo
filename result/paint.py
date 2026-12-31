@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Colours by stress or temperature"""
+"""Colors by stress or temperature"""
 import weakref
 import numpy as np
 
@@ -7,7 +7,7 @@ from ..simulation.elements import CORNERS
 
 
 def spread(v, times=4):
-    """Share each voxel's value with its neighbours, once more for each time."""
+    """Share each voxel's value with its neighbors, once more for each time."""
     for _ in range(times):
         for ax in range(3):
             low, high = (tuple(cut if i == ax else slice(None) for i in range(3)) for cut in (slice(None, -1), slice(1, None)))
@@ -19,7 +19,7 @@ def spread(v, times=4):
 
 
 class Paint:
-    """Colours by stress: blue = none, green = half, red = the top 1% and above."""
+    """Colors by stress: blue = none, green = half, red = the top 1% and above."""
     latest = None
 
     def __init__(self, prob, x, origin, h, scene, unit, way, quick=False):
@@ -30,7 +30,7 @@ class Paint:
         filled = stress[weight > 0.125]
         self.top = float(np.percentile(filled, 99)) if len(filled) else 0.0
         self.weight, self.total = (np.pad(v, 1).astype(np.float32) for v in (weight, weight * stress))
-        self.origin, self.h = np.array(origin) / unit, h / unit     # it colours Blender meshes
+        self.origin, self.h = np.array(origin) / unit, h / unit     # it colors Blender meshes
         self.quick = None
         if quick:                                         # while it grows: one level between each 8 voxels
             w, t = self.weight, self.total
@@ -65,7 +65,7 @@ class Paint:
         ramp = np.ones((1024, 4), np.float32)
         for i, stops in enumerate(((0.1, 0, 0.1, 1, 0.9), (0.2, 0.75, 0.8, 0.85, 0.1), (0.9, 0.85, 0.2, 0.1, 0.1))):
             ramp[:, i] = np.interp(np.linspace(0, 1, 1024), (0, 0.25, 0.5, 0.75, 1), stops)
-        if self.quick is not None:                        # linear colours, one per point: Blender copies them as they are
+        if self.quick is not None:                        # linear colors, one per point: Blender copies them as they are
             ramp[:, :3] = np.where(ramp[:, :3] <= 0.04045, ramp[:, :3] / 12.92, ((ramp[:, :3] + 0.055) / 1.055) ** 2.4)
         rgba = ramp[(level * 1023 + 0.5).astype(np.int32)]
         layer = me.color_attributes.get("Stress")

@@ -33,7 +33,7 @@ def test_hook_at_every_detail():
         assert "NOT ATTACHED" not in status, f"{s.detail}: {status}"
 
 
-def test_same_shape_in_millimetres():
+def test_same_shape_in_millimeters():
     sizes = []
     for scale in (1.0, 0.001):
         new_file(scale=scale)

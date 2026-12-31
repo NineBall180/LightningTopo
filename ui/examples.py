@@ -22,8 +22,8 @@ def arc(x, z, r, start, end, n=16):
     return [(x + r * math.cos(a), z + r * math.sin(a)) for a in turn]
 
 
-# goal: {key: (name, tip, settings, [(role, name, corner, corner, extras)])}, in millimetres
-ALUMINIUM = {'density': 2.7, 'conduct': 200}
+# goal: {key: (name, tip, settings, [(role, name, corner, corner, extras)])}, in millimeters
+ALUMINUM = {'density': 2.7, 'conduct': 200}
 EXAMPLES = {
     'STIFF': {
         'SHELF': ("Shelf bracket", "A shelf held to a wall by two screws, with room to reach them", {'fill': 10}, [
@@ -58,11 +58,11 @@ EXAMPLES = {
     },
     'HEAT': {
         'CHIP': ("Chip cooler", "A hot computer chip at the bottom. Branches spread its heat into the air above",
-                 {'fill': 13, 'heat_way': 'SPREAD', 'heat': 20, **ALUMINIUM}, [
+                 {'fill': 13, 'heat_way': 'SPREAD', 'heat': 20, **ALUMINUM}, [
             ('DESIGN', "Design space", (-40, -40, 0), (40, 40, 50), {}), ('FIXED', "Hot chip", (-10, -10, 0), (10, 10, 3), {})]),
-        'SNOWFLAKE': ("Snowflake", "A flat disc that spreads heat from a hot centre", {'fill': 28, 'heat_way': 'SPREAD', 'heat': 10, **ALUMINIUM}, [
-            ('DESIGN', "Design space", (-50, -50, 0), (50, 50, 6), {'shape': 'Z'}), ('FIXED', "Hot centre", (-7, -7, 0), (7, 7, 6), {'shape': 'Z'})]),
-        'PARTS': ("Three hot parts", "Three parts, each with its own heat, joined to one cold edge", {'fill': 25, 'heat_way': 'DRAIN', **ALUMINIUM}, [
+        'SNOWFLAKE': ("Snowflake", "A flat disk that spreads heat from a hot center", {'fill': 28, 'heat_way': 'SPREAD', 'heat': 10, **ALUMINUM}, [
+            ('DESIGN', "Design space", (-50, -50, 0), (50, 50, 6), {'shape': 'Z'}), ('FIXED', "Hot center", (-7, -7, 0), (7, 7, 6), {'shape': 'Z'})]),
+        'PARTS': ("Three hot parts", "Three parts, each with its own heat, joined to one cold edge", {'fill': 25, 'heat_way': 'DRAIN', **ALUMINUM}, [
             ('DESIGN', "Design space", (-60, -40, 0), (60, 40, 10), {}), ('FIXED', "Cold edge", (-60, -40, 0), (60, -36, 10), {}),
             *[('LOAD', name, (x - 7, y - 7, 0), (x + 7, y + 7, 10), {'shape': 'Z', 'to_heat': w})
               for name, w, x, y in (("Small part", 5, -40, 22), ("Medium part", 10, 0, 5), ("Hot part", 20, 38, 25))]]),

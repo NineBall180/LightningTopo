@@ -13,15 +13,15 @@ An object's COLLECTION decides what it does:
 
 Areas can be any closed mesh, moved / rotated / scaled freely, or a flat plane.
 Only the part that overlaps the design space counts. Fixed and load areas are
-automatically kept solid. Any scene units work: sizes are shown in real millimetres.
+automatically kept solid. Any scene units work: sizes are shown in real millimeters.
 
 Not happy with the shape? "Improve" continues from where it stopped. You can
 change Material, Strut radius, forces or areas first; it adapts the current shape.
 
 GOALS (top of the panel)
     Strong    carry the loads. A load can push one way, or press on its whole surface.
-              Balance over the foot keeps the centre of mass above the fixed areas.
-              Balance strength sets how strongly the body may swell towards the light side.
+              Balance over the foot keeps the center of mass above the fixed areas.
+              Balance strength sets how strongly the body may swell toward the light side.
               Printable without supports keeps overhangs at least as steep as you set (45 degrees).
     Heat      grow branches that carry heat. From a hot part, such as a chip, out to everywhere
               around it; or from heat sources (or everywhere) to a cold side.
@@ -45,10 +45,10 @@ from .ui.panel import TOPO_PT_panel
 from .ui.run_buttons import TOPO_OT_most, TOPO_OT_run, TOPO_OT_show, TOPO_OT_stop
 from .ui.settings import TopoSettings
 from .ui.shapes import TOPO_OT_area
-from .ui.tools import TOPO_OT_colour, TOPO_OT_export, TOPO_OT_fit, TOPO_OT_past
+from .ui.tools import TOPO_OT_color, TOPO_OT_export, TOPO_OT_fit, TOPO_OT_past
 
 
-CLASSES = (TopoSettings, TOPO_OT_area, TOPO_OT_example, TOPO_OT_past, TOPO_OT_colour, TOPO_OT_export, TOPO_OT_stop, TOPO_OT_fit,
+CLASSES = (TopoSettings, TOPO_OT_area, TOPO_OT_example, TOPO_OT_past, TOPO_OT_color, TOPO_OT_export, TOPO_OT_stop, TOPO_OT_fit,
            TOPO_OT_run, TOPO_OT_show, TOPO_OT_most, TOPO_PT_panel)
 OBJECT_PROPS = ("to_force", "to_push", "to_pressure", "to_density", "to_foot", "to_heat", "to_clear")
 drawing = []                                              # Blender forgets driver_namespace when a file opens
@@ -106,13 +106,13 @@ def register():
     bpy.types.Object.to_push = EnumProperty(name="Push", default='DIRECTION', update=clear_changed, items=[
         ('DIRECTION', "One direction", "The whole force pushes one way"),
         ('WEIGHT', "Its own weight", "Gravity on this object: its volume x its density. Balancing counts it too"),
-        ('OUTSIDE', "Pressure, outside", "Pushes straight onto every face that looks outwards, like deep water"),
+        ('OUTSIDE', "Pressure, outside", "Pushes straight onto every face that looks outward, like deep water"),
         ('ALL', "Pressure, all faces", "Also on inner faces. For flat or open shapes, or the inside of a tank")])
     bpy.types.Object.to_pressure = FloatProperty(name="Pressure (MPa)", default=0.1, precision=3, update=clear_changed,
-        description="Newtons per mm2. 0.1 is 1 bar, or 10 m of water. Negative pulls outwards")
+        description="Newtons per mm2. 0.1 is 1 bar, or 10 m of water. Negative pulls outward")
     bpy.types.Object.to_density = FloatProperty(name="Density (g/cm3)", default=1.24, min=0.001, precision=2,
         description="What this object is made of. PLA plastic 1.24, water 1, wood 0.6, glass 2.5, "
-                    "aluminium 2.7, steel 7.85. For a hollow object, use its average")
+                    "aluminum 2.7, steel 7.85. For a hollow object, use its average")
     bpy.types.Object.to_foot = BoolProperty(name="This is a foot", default=False,
         description="Balance over the marked fixed areas only. With none marked, all of them count")
     bpy.types.Object.to_heat = FloatProperty(name="Heat (W)", default=10, min=0, description="Total heat this area gives off")

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Finds this scene's areas and part, and turns its units into millimetres"""
+"""Finds this scene's areas and part, and turns its units into millimeters"""
 import bpy
 import numpy as np
 from mathutils import Matrix
@@ -33,31 +33,31 @@ def role_objects(role):
     return [o for o in col.all_objects if o.type == 'MESH'] if col else []
 
 
-# Everything is worked out in real millimetres, whatever the scene's units are. Meshes are
+# Everything is worked out in real millimeters, whatever the scene's units are. Meshes are
 # scaled on the way in (world) and on the way out (unit).
 def unit():
-    """Millimetres per Blender unit: 1000 in a new file, 1 in a scene set up in millimetres."""
+    """Millimeters per Blender unit: 1000 in a new file, 1 in a scene set up in millimeters."""
     u = bpy.context.scene.unit_settings
     return 1.0 if u.system == 'NONE' else float(f"{u.scale_length * 1000:.6g}")
 
 
 def roomy():
-    """In a file measured in metres, new things are as big as the cube it starts with."""
+    """In a file measured in meters, new things are as big as the cube it starts with."""
     return unit() >= 100
 
 
 def world(ob):
-    """Where an object is, in millimetres."""
+    """Where an object is, in millimeters."""
     k = unit()
     return ob.matrix_world if k == 1 else Matrix.Scale(k, 4) @ ob.matrix_world
 
 
 def cm3(v):
-    return f"{v:.2g} cm3" if v < 10 else f"{v:,.0f} cm3" if v < 1e5 else f"{v / 1000:,.0f} litres"
+    return f"{v:.2g} cm3" if v < 10 else f"{v:,.0f} cm3" if v < 1e5 else f"{v / 1000:,.0f} liters"
 
 
 def grams(g):
-    return f"{g:.2g} g" if g < 10 else f"{g:.0f} g" if g < 1000 else f"{g / 1000:,.3g} kg" if g < 1e6 else f"{g / 1e6:,.3g} tonnes"
+    return f"{g:.2g} g" if g < 10 else f"{g:.0f} g" if g < 1000 else f"{g / 1000:,.3g} kg" if g < 1e6 else f"{g / 1e6:,.3g} metric tons"
 
 
 def solid_volume(me, matrix=None):

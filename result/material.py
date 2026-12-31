@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The stress colours as part of the object's own material, so they show in renders"""
+"""The stress colors as part of the object's own material, so they show in renders"""
 import bpy
 
-NODE = "Stress colours"
+NODE = "Stress colors"
+OLD_NODE = "Stress colours"                               # up to 1.5.0, still in saved files
 
 
 def stress_node(part):
-    """The node that brings the stress colours into the part's material, if it is there."""
+    """The node that brings the stress colors into the part's material, if it is there."""
     m = part.material_slots[0].material if part.material_slots else None
-    return m.node_tree.nodes.get(NODE) if m and m.node_tree else None
+    nodes = m.node_tree.nodes if m and m.node_tree else {}
+    return nodes.get(NODE) or nodes.get(OLD_NODE)
 
 
-def base_colour(m):
-    """Where the colour goes into the shader that this material shows, or None."""
+def base_color(m):
+    """Where the color goes into the shader that this material shows, or None."""
     out = m.node_tree.get_output_node('ALL') if m.node_tree else None
     links = out.inputs["Surface"].links if out else ()
     shader = links[0].from_node if links else None
@@ -20,7 +22,7 @@ def base_colour(m):
 
 
 def add_stress(part):
-    """Plug the colours into the part's material and leave the rest of it as it is."""
+    """Plug the colors into the part's material and leave the rest of it as it is."""
     if not part.material_slots:
         part.data.materials.append(None)
     slot = part.material_slots[0]
@@ -28,23 +30,23 @@ def add_stress(part):
     if m is None:
         m = slot.material = bpy.data.materials.new(NODE)
         m.use_nodes = True
-    if base_colour(m) is None:
-        raise ValueError("This material has no Base Color to put the stress colours in. Give the part another one first")
+    if base_color(m) is None:
+        raise ValueError("This material has no Base Color to put the stress colors in. Give the part another one first")
     others = bpy.data.user_map(subset={m})[m] - {part, part.data}
     if m.library or any("Stress" not in getattr(getattr(o, "data", o), "color_attributes", ()) for o in others):
-        m = slot.material = m.copy()                      # things without stress colours would turn black
-    tree, colour = m.node_tree, base_colour(m)
+        m = slot.material = m.copy()                      # things without stress colors would turn black
+    tree, color = m.node_tree, base_color(m)
     node = tree.nodes.new('ShaderNodeVertexColor')
     node.name = node.label = NODE
     node.layer_name = "Stress"
-    node.location = colour.node.location.x - 220, colour.node.location.y
-    if colour.links:                                      # to put it back later
-        node["was"] = [colour.links[0].from_node.name, colour.links[0].from_socket.identifier]
-    tree.links.new(node.outputs["Color"], colour)
+    node.location = color.node.location.x - 220, color.node.location.y
+    if color.links:                                       # to put it back later
+        node["was"] = [color.links[0].from_node.name, color.links[0].from_socket.identifier]
+    tree.links.new(node.outputs["Color"], color)
 
 
 def remove_stress(part):
-    """Give the material the colour it had before."""
+    """Give the material the color it had before."""
     node = stress_node(part)
     tree = part.material_slots[0].material.node_tree
     ends = [link.to_socket for link in node.outputs["Color"].links]

@@ -43,9 +43,9 @@ class TOPO_OT_past(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class TOPO_OT_colour(bpy.types.Operator):
-    """Use the stress colours as the Base Color of the part's material, so they show in renders. The rest of your material stays as it is. Click again to undo"""
-    bl_idname, bl_label = "topo.colour", "Use in Material"
+class TOPO_OT_color(bpy.types.Operator):
+    """Use the stress colors as the Base Color of the part's material, so they show in renders. The rest of your material stays as it is. Click again to undo"""
+    bl_idname, bl_label = "topo.color", "Use in Material"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -100,7 +100,7 @@ class TOPO_OT_export(bpy.types.Operator):
         real = max(part.dimensions) * unit()
         scale = unit() * (self.longest / real if self.longest and real else 1)
         path = bpy.path.ensure_ext(bpy.path.abspath(self.filepath), ".stl")
-        try:                                              # printing programs read STL as millimetres
+        try:                                              # printing programs read STL as millimeters
             secret, part.hide_render = part.hide_render, False    # the exporter skips what renders skip
             try:
                 bpy.ops.wm.stl_export(filepath=path, export_selected_objects=True, apply_modifiers=True,
