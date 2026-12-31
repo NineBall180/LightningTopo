@@ -18,7 +18,7 @@ def free_memory():
             ram, promise = now.ram, now.page
     except Exception:
         pass
-    try:
+    try:                                                  # comes with the NVIDIA driver; without it, a safe limit is used
         out = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"], timeout=5,
                              capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         card = int(out.stdout.split()[0]) * 2 ** 20

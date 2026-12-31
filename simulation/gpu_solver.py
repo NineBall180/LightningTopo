@@ -103,10 +103,15 @@ class GpuSolver:
         self.buf["S"], self.buf["P"] = (self.upload(np.zeros(n, np.float32)) for n in (4, 16))
 
     @staticmethod
+    @on_main
+    def room(n):
+        return gpu.types.Buffer('FLOAT', n)
+
+    @staticmethod
     def pack(a):
         a = np.ascontiguousarray(a).ravel()
         a = a if a.dtype == np.uint32 else a.astype(np.float32)
-        buf = gpu.types.Buffer('FLOAT', len(a))
+        buf = GpuSolver.room(len(a))
         np.frombuffer(buf, a.dtype)[:] = a                # far quicker than passing a in
         return buf
 

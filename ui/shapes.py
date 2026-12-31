@@ -25,7 +25,8 @@ def give_role(ob, role):
 
 
 def new_shape(name, role, lo, hi, shape='BOX', path=(), thick=0):
-    """A box, a ball, or a cylinder along X, Y or Z, between two corners given in Blender units.
+    """A box, a ball, a bowl or a cylinder along X, Y or Z, between two corners given in Blender units.
+    A bowl's wall is as thick as you say.
     With a path of (x, z) points: a bent strip that thick, as wide as the corners are apart along Y."""
     lo, hi = Vector(lo), Vector(hi)
     me, bm = bpy.data.meshes.new(name), bmesh.new()
@@ -46,6 +47,15 @@ def new_shape(name, role, lo, hi, shape='BOX', path=(), thick=0):
         lo = hi = Vector()
     elif shape == 'BALL':
         bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=24, radius=0.5)
+    elif shape == 'BOWL':                                 # its outline, turned around Z
+        wall, turns = thick / (hi.x - lo.x), [math.pi / 2 * i / 16 for i in range(17)]
+        line = [(0.5 * math.sin(t), 0.5 - math.cos(t)) for t in turns]
+        line += [((0.5 - wall) * math.sin(t), 0.5 - (1 - 2 * wall) * math.cos(t)) for t in reversed(turns)]
+        dots = [bm.verts.new((x, 0, z)) for x, z in line]
+        edges = [bm.edges.new(pair) for pair in zip(dots, dots[1:])]
+        bmesh.ops.spin(bm, geom=dots + edges, axis=(0, 0, 1), steps=48, angle=math.tau)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     elif shape in "XYZ":
         turn = Matrix.Rotation(math.pi / 2, 4, {'X': 'Y', 'Y': 'X', 'Z': 'Z'}[shape])
         bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=0.5, radius2=0.5, depth=1, matrix=turn)

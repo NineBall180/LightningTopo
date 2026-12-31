@@ -45,7 +45,7 @@ def optimize(prob, amount, radius, max_iter, x=None, extra=0.0, soft=3.0):
         before = x
         penal = min(3.0, (soft if resume else 1.0) + (0.25 if resume else 0.15) * it)   # ease in: finds better shapes
         spare = extra * max(0, 1 - it / (8 if resume else 0.5 * max_iter))
-        target = min((amount - late) * (1 + spare), room) + prob.solid.sum()
+        target = float(min((amount - late) * (1 + spare), room) + prob.solid.sum())
         if prob.gpu:
             x, change = prob.gpu_step(x, penal, radius, target, it == 1)
         else:

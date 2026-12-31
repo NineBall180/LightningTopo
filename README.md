@@ -5,9 +5,12 @@ A lightning-fast topology optimization extension for Blender.
 Mark what is held still and what pushes on it, and it grows a light, organic part that carries the load.
 The solver runs in compute shaders on your graphics card.
 
-| Bridge, coloured by stress | Coat hook |
-| --- | --- |
-| ![Bridge](docs/bridge.png) | ![Coat hook](docs/coat-hook.png) |
+| Wall bracket | Heat sink | Airflow |
+| --- | --- | --- |
+| ![A wall bracket growing between a shelf and two wall pads](docs/bracket.gif) | ![A heat sink branching out from a hot chip](docs/heat-sink.gif) | ![A ball growing a tail that lowers its drag](docs/airflow.gif) |
+| Blue works least, red works hardest | Red is hottest, blue is coolest | The arrows show the wind |
+
+![A bowl that balances over a narrow foot, in Blender](store/preview-2.png)
 
 ## What it does
 
@@ -22,7 +25,7 @@ The solver runs in compute shaders on your graphics card.
 ## Get started
 
 1. Drag the extension's zip file into Blender.
-2. In the 3D view, press **N** and open the **Topology** tab.
+2. In the 3D view, press **N** and open the **LightningTopo** tab.
 3. Pick an example, then press **Optimize**.
 
 For your own part, use **New** or **Selected** to mark the design space, the fixed areas and the loads.
@@ -46,6 +49,7 @@ Results are a design aid. Test a part before you trust it with anything that mat
 | `jobs.py` | The background thread that keeps Blender responsive |
 | `old_files.py` | Looks after files made with early versions |
 | `tests/` | Tests that run inside Blender |
+| `docs/`, `store/` | Pictures, and what the extension's page needs |
 
 Build the zip, or run the tests (they need a graphics card and take about two minutes):
 
@@ -53,6 +57,8 @@ Build the zip, or run the tests (they need a graphics card and take about two mi
 blender --command extension build
 blender -b --factory-startup -P tests/run_tests.py
 ```
+
+Working on the code? Read [AGENTS.md](AGENTS.md) first.
 
 ## License
 

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Every example must grow into one connected part."""
-import bpy
 import numpy as np
 from helpers import example, lookup, new_file, optimize, part_of, result
 

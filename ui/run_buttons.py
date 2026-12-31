@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Optimize, Stop, Update shape and Max voxels"""
-import sys
 import bpy
 import numpy as np
 from bpy.props import IntProperty
@@ -40,7 +39,6 @@ class TOPO_OT_run(bpy.types.Operator):
         Running.busy, self.said = True, ""
         self.timer = context.window_manager.event_timer_add(0.005, window=context.window)
         context.window_manager.modal_handler_add(self)
-        sys.setswitchinterval(0.0005)                     # threads take turns 10x as often
         self.mine.start()
         return {'RUNNING_MODAL'}
 
@@ -65,7 +63,6 @@ class TOPO_OT_run(bpy.types.Operator):
 
     def cancel(self, context):
         self.mine.dead = True
-        sys.setswitchinterval(0.005)
         Running.busy, Running.job = False, None
         context.window_manager.event_timer_remove(self.timer)
 

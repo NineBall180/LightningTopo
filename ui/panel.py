@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Topology tab"""
+"""The LightningTopo tab"""
 import textwrap
 import bpy
 
@@ -37,7 +37,7 @@ def section(lay, name, text, icon='NONE', closed=False):
 
 class TOPO_PT_panel(bpy.types.Panel):
     bl_label, bl_idname = "LightningTopo", "TOPO_PT_panel"
-    bl_space_type, bl_region_type, bl_category = 'VIEW_3D', 'UI', "Topology"
+    bl_space_type, bl_region_type, bl_category = 'VIEW_3D', 'UI', "LightningTopo"
 
     def draw(self, context):
         s, lay = context.scene.topo, self.layout

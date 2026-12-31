@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """
-LIGHTNINGTOPO  -  3D View > press N > "Topology" tab
+LIGHTNINGTOPO  -  3D View > press N > "LightningTopo" tab
 
 New here? Press one of the examples at the top of the tab, then Optimize.
 
@@ -37,7 +37,7 @@ from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, PointerProperty
 
 from .jobs import Running
-from .old_files import keep_old_sizes, silence_old_scripts
+from .old_files import keep_old_sizes
 from .scene.clearance import clear_changed
 from .ui.examples import TOPO_OT_example
 from .ui.overlay import draw_arrows
@@ -48,13 +48,14 @@ from .ui.shapes import TOPO_OT_area
 from .ui.tools import TOPO_OT_export, TOPO_OT_fit, TOPO_OT_past
 
 
-CLASSES = (TopoSettings, TOPO_OT_area, TOPO_OT_example, TOPO_OT_past, TOPO_OT_export, TOPO_OT_stop, TOPO_OT_fit, TOPO_OT_run, TOPO_OT_show, TOPO_OT_most, TOPO_PT_panel)
+CLASSES = (TopoSettings, TOPO_OT_area, TOPO_OT_example, TOPO_OT_past, TOPO_OT_export, TOPO_OT_stop, TOPO_OT_fit,
+           TOPO_OT_run, TOPO_OT_show, TOPO_OT_most, TOPO_PT_panel)
 OBJECT_PROPS = ("to_force", "to_push", "to_pressure", "to_density", "to_foot", "to_heat", "to_clear")
 drawing = []                                              # Blender forgets driver_namespace when a file opens
 
 
 def clean_up():
-    """Remove what this copy, or an older one that ran as a script, has registered."""
+    """Remove what this copy has registered, or an early version of it that ran as a script in a file."""
     names = bpy.app.driver_namespace
     old = names.pop("topo_arrows", None)
     for handle in {id(h): h for h in (old, *drawing) if h}.values():
@@ -77,7 +78,6 @@ def file_opened(*_):
     names["topo_classes"] = CLASSES
     if drawing:
         names["topo_arrows"] = drawing[0]
-    silence_old_scripts()
     keep_old_sizes()
     draw_arrows.scene = ""                                # look at the shading of this file again
 
@@ -96,7 +96,6 @@ def unregister():
 
 def register():
     clean_up()
-    silence_old_scripts()
     for c in CLASSES:
         bpy.utils.register_class(c)
     bpy.app.driver_namespace["topo_classes"] = CLASSES

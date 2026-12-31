@@ -49,6 +49,12 @@ EXAMPLES = {
             ('SOLID', "Back plate", (0, -6, 6), (4, 6, 98), {}),
             ('LOAD', "Pull on the tip", (47, -5.5, 58), (58, 5.5, 69), {'shape': 'BALL', 'to_force': (40, 0, -40)}),
             ('LOAD', "Coat", (0, -7, 0), (0, 7, 0), {'thick': 4, 'path': arc(32, 40, 15.2, 215, 325), 'to_force': (0, 0, -100)})]),
+        'BOWL': ("Balancing bowl", "A bowl that floats to one side of a narrow foot, without tipping over", {'fill': 7, 'balance': True, 'balance_strength': 0.3}, [
+            ('DESIGN', "Design space", (-50, -30, 0), (70, 30, 90), {}),
+            ('FIXED', "Foot", (-10, -10, 0), (10, 10, 4), {'shape': 'Z'}),
+            ('EMPTY', "Room in the bowl", (13, -25, 65), (63, 25, 115), {'shape': 'BALL'}),
+            *[('EMPTY', f"Clear floor {i + 1}", (x0, -32, -2), (x1, 32, 12), {}) for i, (x0, x1) in enumerate(((-52, -11), (11, 72)))],
+            ('LOAD', "Bowl", (10, -28, 62), (66, 28, 90), {'shape': 'BOWL', 'thick': 3, 'to_force': (0, 0, -20)})]),
     },
     'HEAT': {
         'CHIP': ("Chip cooler", "A hot computer chip at the bottom. Branches spread its heat into the air above",

@@ -1,0 +1,60 @@
+# AGENTS.md
+
+LightningTopo is a topology optimization extension for Blender 5.3 or newer. It needs nothing but Blender itself (`bpy`, `gpu`, `numpy`).
+
+## Commands
+
+Run these from the repository's folder. `blender` is Blender's own program; on Windows it is usually
+`C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`.
+
+```
+blender -b --factory-startup -P tests/run_tests.py                    # all tests, about two minutes
+blender -b --factory-startup -P tests/run_tests.py -- areas views     # only tests/test_areas.py and test_views.py
+blender --command extension build                                     # makes the zip
+blender --command extension validate lightning_topo-<version>.zip
+blender -b --factory-startup -P docs/make_gifs.py                     # the README's GIFs
+blender -b --factory-startup -P store/make_pictures.py                # the icon and wide picture
+```
+
+The tests need a graphics card. Always pass `--factory-startup`, so they never touch someone's own Blender settings.
+
+## Where things are
+
+| Path | What is in it |
+| --- | --- |
+| `run.py` | One run, from the marked areas to the finished part |
+| `jobs.py` | The background thread and `@on_main` |
+| `forecast.py` | Voxel count, time estimate, and the coarse-then-fine plan |
+| `simulation/` | The maths. `gpu_solver.py` drives the shaders in `shaders.py`; `optimizer.py` moves the material |
+| `scene/` | Finds the marked areas, picks sizes, and turns objects into voxels |
+| `result/` | Turns voxels back into a mesh, with colours, views and history |
+| `ui/` | Panel, buttons, settings, examples and drawing in the 3D view |
+| `words.py` | Names and colours of the areas |
+| `docs/`, `store/`, `tests/` | Not in the zip |
+
+## Rules
+
+- **Threads:** a run works in a background thread that may only do sums with numpy. Anything that uses `bpy` or `gpu`
+  goes in a function marked `@on_main`. `tests/test_threads.py` fails if this is broken.
+- **Units:** the maths is in millimetres and newtons. Convert with `unit()` and `world()` from `scene/lookup.py`.
+- **Finding objects:** look in the current scene with `role_objects()` and `in_scene()`, never in all of `bpy.data`.
+- **Graphics card first:** never fall back to the processor by yourself. The user has to untick "Use graphics card".
+- **Shader numbers:** pass plain `float` and `int` to the shaders. Blender refuses numpy's.
+- **Old files:** scenes from earlier versions must still open. Keep the names of settings, `to_...` properties and collections.
+- **Speed matters:** time a change before and after, in a real Blender window as well as in the background.
+
+## Style
+
+- Files of about 300 lines or less, each starting with the SPDX line and a one-line description.
+- Text in the panel is for beginners: short, plain words, no jargon, no full stop at the end of a line.
+- No minified or obfuscated code, no network access, no writing into the extension's own folder. Blender's
+  [extension rules](https://extensions.blender.org/terms-of-service/) forbid them.
+
+## Adding an example
+
+Add it to `EXAMPLES` in `ui/examples.py`, in millimetres. The panel and `tests/test_examples.py` pick it up by themselves.
+
+## Releasing
+
+Raise `version` in `blender_manifest.toml`, run all the tests, build, and validate the zip. Keep `store/listing.md` true to what the
+version does. `schema_version` belongs to Blender: leave it alone.

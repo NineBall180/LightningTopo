@@ -46,3 +46,11 @@ def test_fit_makes_the_design_space_smaller():
     before = lookup.solid_volume(lookup.role_objects('DESIGN')[0].data)
     bpy.ops.topo.fit()
     assert lookup.solid_volume(lookup.role_objects('DESIGN')[0].data) < before
+
+
+def test_lots_of_material():
+    """Big jobs start with twice the material. With no room for that, they once stopped with an error."""
+    new_file()
+    s = example('SHELF', 'NORMAL')
+    s.fill, s.iterations = 60, 12
+    optimize()

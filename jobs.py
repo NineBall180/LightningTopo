@@ -1,15 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The background thread that keeps Blender responsive while a part grows.
 
-The job runs in a background thread. Only Blender's main thread may touch Blender's data
-or the graphics card, so functions marked @on_main are handed over to it in short pieces.
+The job's thread only does sums with numpy. It never touches Blender's data or the graphics
+card: functions marked @on_main are handed over to the main thread, which runs them in short
+pieces from a modal operator's timer (Job.serve). tests/test_threads.py checks this.
 """
 import functools, queue, threading, time, traceback
 import bpy
 
 
-# The job runs in a background thread. Only Blender's main thread may touch Blender's data
-# or the graphics card, so functions marked @on_main are handed over to it in short pieces.
 class Abandoned(Exception):
     """The job must end at once: its window or file was closed."""
 
