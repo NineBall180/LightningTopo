@@ -8,7 +8,7 @@ Tags, tagline, license, version and permissions come from `blender_manifest.toml
 | Featured image | `featured.png` |
 | Preview 1, "Bridge at 5% material, colored by stress" | `preview-1.png` |
 | Preview 2, "A bowl that balances over a narrow foot" | `preview-2.png` |
-| Preview 3, "A shelf bracket in real time: 3 seconds, then finer with thinner struts" | `preview-3.mp4` |
+| Preview 3, "A shelf bracket in 3 seconds, then a skeletal one in 7, in real time" | `preview-3.mp4` |
 | Preview 4, "A heat sink grows from a hot chip, in real time" | `preview-4.mp4` |
 | Preview 5, "A round pole becomes a wing with 35% less drag, in real time" | `preview-5.mp4` |
 
