@@ -8,6 +8,7 @@ Tags, tagline, license, version and permissions come from `blender_manifest.toml
 | Featured image | `featured.png` |
 | Preview 1, "Bridge at 5% material, coloured by stress" | `preview-1.png` |
 | Preview 2, "A bowl that balances over a narrow foot" | `preview-2.png` |
+| Preview 3, "Two clicks to a finished shelf bracket, in real time" | `preview-3.mp4` |
 
 ## Description (paste this)
 
