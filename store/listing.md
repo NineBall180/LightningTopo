@@ -27,7 +27,7 @@ LightningTopo grows light, organic parts. Mark what is held still and what pushe
 - Balance a part over its foot, so it stands by itself.
 - Ask for a shape that 3D prints without supports.
 - Stop at any time, and improve the shape from where it stopped.
-- See it smooth, as voxels, or coloured by stress.
+- See it smooth, as voxels, or coloured by stress. Put the stress colours in the part's material to render them.
 - Go back to earlier shapes, which are kept in their own collection.
 - Export the finished part as an STL file.
 

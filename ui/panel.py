@@ -6,6 +6,7 @@ import bpy
 from ..forecast import forecast
 from ..jobs import Running
 from ..result.history import history
+from ..result.material import stress_node
 from ..scene.areas import weight_label
 from ..scene.lookup import cm3, grams, in_scene, role_objects, unit
 from ..scene.memory import voxel_limit
@@ -254,6 +255,11 @@ class TOPO_PT_panel(bpy.types.Panel):
                  f"Red is the hot part. Blue is {top} degrees cooler" if heat and part.get("topo_way") == 'HEAT' else
                  f"Blue is the cold side. Red is {top} degrees warmer" if heat else
                  f"Blue works least, red works hardest ({top} MPa or more)")
+            if painted:
+                on = stress_node(part) is not None
+                lay.operator("topo.colour", text="Used in material" if on else "Use in material", icon='MATERIAL', depress=on)
+                if on:
+                    note(lay, context, "Shows in Material Preview, Rendered view and renders")
         if not part.get("topo_finished", True) or not painted and s.goal != 'AIR':
             lay.operator("topo.run", text="Finish part", icon='CHECKMARK').more = -1
         note(lay, context, "Not quite right yet? Keep going from here:")

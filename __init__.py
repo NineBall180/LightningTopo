@@ -45,10 +45,10 @@ from .ui.panel import TOPO_PT_panel
 from .ui.run_buttons import TOPO_OT_most, TOPO_OT_run, TOPO_OT_show, TOPO_OT_stop
 from .ui.settings import TopoSettings
 from .ui.shapes import TOPO_OT_area
-from .ui.tools import TOPO_OT_export, TOPO_OT_fit, TOPO_OT_past
+from .ui.tools import TOPO_OT_colour, TOPO_OT_export, TOPO_OT_fit, TOPO_OT_past
 
 
-CLASSES = (TopoSettings, TOPO_OT_area, TOPO_OT_example, TOPO_OT_past, TOPO_OT_export, TOPO_OT_stop, TOPO_OT_fit,
+CLASSES = (TopoSettings, TOPO_OT_area, TOPO_OT_example, TOPO_OT_past, TOPO_OT_colour, TOPO_OT_export, TOPO_OT_stop, TOPO_OT_fit,
            TOPO_OT_run, TOPO_OT_show, TOPO_OT_most, TOPO_PT_panel)
 OBJECT_PROPS = ("to_force", "to_push", "to_pressure", "to_density", "to_foot", "to_heat", "to_clear")
 drawing = []                                              # Blender forgets driver_namespace when a file opens

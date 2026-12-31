@@ -8,6 +8,7 @@ from mathutils import Matrix
 
 from ..jobs import Running
 from ..result.history import history, show_past
+from ..result.material import add_stress, remove_stress, stress_node
 from ..scene.lookup import cm3, in_scene, role_objects, solid_volume, unit, world
 from ..simulation.elements import CORNERS
 from ..words import RESULT
@@ -39,6 +40,26 @@ class TOPO_OT_past(bpy.types.Operator):
                 if not o.hide_get():
                     show_past()
                 bpy.data.meshes.remove(o.data)            # removes the object with it
+        return {'FINISHED'}
+
+
+class TOPO_OT_colour(bpy.types.Operator):
+    """Use the stress colours as the Base Color of the part's material, so they show in renders. The rest of your material stays as it is. Click again to undo"""
+    bl_idname, bl_label = "topo.colour", "Use in Material"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        part = in_scene(RESULT)
+        return not Running.busy and part is not None and "Stress" in part.data.color_attributes
+
+    def execute(self, context):
+        part = in_scene(RESULT)
+        try:
+            (remove_stress if stress_node(part) else add_stress)(part)
+        except ValueError as e:
+            self.report({'ERROR'}, str(e))
+            return {'CANCELLED'}
         return {'FINISHED'}
 
 

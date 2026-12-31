@@ -18,7 +18,7 @@ The solver runs in compute shaders on your graphics card.
 - **Heat:** branching shapes that carry heat away from a hot part, or to a cold side.
 - **Airflow:** adds a nose and tail that lower an object's drag. Good for comparing shapes, not for exact drag numbers.
 - Watch the shape grow, stop at any time, and improve it from where it stopped.
-- See it smooth, as voxels, or coloured by stress.
+- See it smooth, as voxels, or coloured by stress. Put the stress colours in the part's material to render them.
 - Every Optimize keeps the shape before it, in a history collection.
 - Export to STL at the size you choose.
 
