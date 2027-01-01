@@ -8,7 +8,7 @@ Tags, tagline, license, version and permissions come from `blender_manifest.toml
 | Featured image | `featured.png` |
 | Preview 1, "Bridge at 5% material, colored by stress" | `preview-1.png` |
 | Preview 2, "A bowl that balances over a narrow foot" | `preview-2.png` |
-| Preview 3, "A shelf bracket in 3 seconds, then a skeletal one in 7, in real time" | `preview-3.mp4` |
+| Preview 3, "A shelf bracket in 3 seconds, then a skeletal one in 9, in real time" | `preview-3.mp4` |
 | Preview 4, "A heat sink grows from a hot chip, in real time" | `preview-4.mp4` |
 | Preview 5, "A round pole becomes a wing with 35% less drag, in real time" | `preview-5.mp4` |
 
@@ -18,7 +18,7 @@ LightningTopo grows light, organic parts. Mark what is held still and what pushe
 
 ### Fast
 
-A shelf bracket made of 256,000 voxels takes 4.3 seconds. That is over 100 times faster than Blendtopo 1.4.8, which works on the processor, on the same bracket and computer (Ryzen 7 3800X, RTX 2070).
+A shelf bracket made of 256,000 voxels takes 3.9 seconds, and you watch every step. That is over 150 times faster than Blendtopo 1.4.8, which works on the processor, on the same bracket and computer (Ryzen 7 3800X, RTX 2070).
 
 ### Three goals
 
