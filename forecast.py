@@ -26,10 +26,15 @@ def learn_air():
         bpy.context.scene.topo.speed_air = Wind.moved / Wind.spent
 
 
+def big_steps(s):
+    """How many of the steps use double-size voxels. More than 24 would not find a better shape."""
+    return round(0.4 * min(s.iterations, 60))
+
+
 def step_seconds(s, voxels):
     """Typical time per step, before correcting for how fast this computer really is."""
     solves = max(1, len(role_objects('LOAD'))) if s.separate else 1
-    part = 0.65 if s.coarse and voxels >= 60_000 else 1.0 # big voxels do the first steps
+    part = 1 - 0.875 * big_steps(s) / s.iterations if s.coarse and voxels >= 60_000 else 1.0   # those cost little
     return part * ((0.03 + 1.1e-7 * voxels * solves) if s.use_gpu else (3 if s.goal == 'HEAT' else 1) * (0.15 + 5e-5 * voxels * solves))
 
 
@@ -69,7 +74,7 @@ def plan_levels(s):
     check_size(s, grid)                                   # before the big-voxel stage, not after
     if not s.coarse or grid < 60_000 or s.iterations < 10:
         return [(s.voxel, s.iterations, 0.0)]
-    first = round(0.4 * s.iterations)
+    first = big_steps(s)
     return [(2 * s.voxel, first, 1.0), (s.voxel, s.iterations - first, 0.5)]
 
 

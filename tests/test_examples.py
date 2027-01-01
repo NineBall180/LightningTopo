@@ -37,8 +37,20 @@ def test_hook_at_every_detail():
 def test_improve_is_measured_the_same_way():
     """The first run once compared with a full block in bigger voxels, so improving seemed to make the part weaker."""
     example('SHELF', 'NORMAL')
-    first, second = (int(re.search(r"(\d+)% as stiff", optimize(more=n))[1]) for n in (0, 5))
+    first, second = (float(re.search(r"([\d.]+)% as stiff", optimize(more=n))[1]) for n in (0, 5))
     assert abs(first - second) <= 1, (first, second)
+
+
+def test_runs_until_it_settles():
+    """It once stopped after 36 steps, while a fifth of the part was still moving."""
+    example('SHELF', 'NORMAL')
+    shapes, recall = [], part_of("result.saved").recall
+    for more in (0, 20):
+        optimize(more=more)
+        grid, _, steps = recall()
+        shapes.append(grid >= 0.5)
+    moved = (shapes[0] ^ shapes[1]).sum() / shapes[0].sum()
+    assert steps < 140 and moved < 0.06, (steps, moved)
 
 
 def test_same_shape_in_millimeters():

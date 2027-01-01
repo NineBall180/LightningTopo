@@ -256,9 +256,9 @@ def finish(s, prob, x, origin, h, holes, word):
                 if not stuck else ". STILL NEEDS SUPPORTS: some solid areas cannot be reached "
                 f"at {prob.printer.degrees:.0f} degrees from the bed. "
                 "Move them closer above the foot, or give more room below them")
-    bend = prob.compliance(x, 0.1)
+    bend = prob.compliance(x, 0.03)
     drawing = draw(show_result, prob, x, origin, h, holes, True, fresh_stress(prob, h, True))
-    full = prob.full_block(0.1)                     # meanwhile
+    full = prob.full_block(0.03)                    # meanwhile
     loose = drawing.result()
     size = finished_volume()
     text = f"{word}. Finished part: {cm3(size)}, {grams(size * s.density)} with solid areas"
@@ -269,13 +269,13 @@ def finish(s, prob, x, origin, h, holes, word):
                 + " on average {} degrees cooler than the hot part")
         result = ends.format(f"{warm:.3g}") + f" (a solid block: {warm * full / bend:.3g})"
     else:
-        result = f"{full / bend:.0%} as stiff as a solid block"
+        result = f"{full / bend:.2%} as stiff as a solid block"
         if prob.balance:
             off = np.linalg.norm(prob.balance.outside((x >= 0.5).astype(np.float32))) * h
             result += (". Balanced: the center of mass is above the foot" if off < 0.01 else
                        f". NOT BALANCED: the center of mass is {off:.1f} mm outside the foot. Raise Balance strength "
                        "or Max steps, or give more room on the light side")
-    short = f"{warm:.3g} degrees" if prob.conduct else f"{full / bend:.0%} stiff"
+    short = f"{warm:.3g} degrees" if prob.conduct else f"{full / bend:.2%} stiff"
     on_main(lambda: result_object().__setitem__("topo_note", f"{grams(size * s.density)}, {short}"))()
     say(f"{text}. {result}{note}" + (
         f". NOT ATTACHED: {', '.join(loose)}. Raise Material, lower Strut radius, or remove what you do not need" if loose else ""))

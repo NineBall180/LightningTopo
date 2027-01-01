@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The loop that moves material from idle voxels to busy ones (SIMP)"""
 import math
+from collections import deque
 import numpy as np
 
 from .voxels import whole
@@ -40,9 +41,10 @@ def optimize(prob, amount, radius, max_iter, x=None, extra=0.0, soft=3.0):
     amount = min(max(amount, 0.002 * room), room)         # nearly nothing ... completely full
     x = x.copy() if resume else np.full(len(prob.solid), min(1, amount * (1 + extra) / max(room, 1)))
     x[prob.solid] = 1.0
+    shapes = deque(maxlen=11)                             # which voxels were part of it, lately
+    settled = 0.02 if prob.gpu else 0.1                   # the processor is too slow to be this strict
     late = 0                                              # supports that finishing will still add
     for it in range(1, max_iter + 1):
-        before = x
         penal = min(3.0, (soft if resume else 1.0) + (0.25 if resume else 0.15) * it)   # ease in: finds better shapes
         spare = extra * max(0, 1 - it / (8 if resume else 0.5 * max_iter))
         target = float(min((amount - late) * (1 + spare), room) + prob.solid.sum())
@@ -90,7 +92,8 @@ def optimize(prob, amount, radius, max_iter, x=None, extra=0.0, soft=3.0):
                 prob.balance.expect(x, body)
             prob.balance.steer(x)
         yield it, x, change
+        shapes.append(x[~prob.solid] >= 0.5)
         if (not resume or soft < 3) and penal == 3.0 and spare == 0 and (
-                not prob.balance or prob.balance.off == 0) and (
-                change < 0.03 or np.abs(x - before).mean() < 0.007 * x.mean()):
-            return                                        # settled: more steps gain a percent or so
+                not prob.balance or prob.balance.off == 0) and len(shapes) == 11 and (
+                (shapes[0] ^ shapes[-1]).sum() < settled * shapes[-1].sum() or not room):
+            return                                        # settled: hardly any of it moved in the last 10 steps

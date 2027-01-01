@@ -142,7 +142,8 @@ class TopoSettings(bpy.types.PropertyGroup):
         description="How heavy your material is. Only used to show grams. PLA 1.24, PETG 1.27, ABS 1.04, aluminum 2.7, steel 7.85")
     min_radius: FloatProperty(name="Strut radius (mm)", default=6, min=0.1, soft_max=50,
         description="How thick the branches are. Larger = fewer, thicker struts. Keep it at 1.5x the voxel size or more")
-    iterations: IntProperty(name="Max steps", default=60, min=1, max=500)
+    iterations: IntProperty(name="Max steps", default=120, min=1, max=500,
+        description="A run stops sooner once the part has settled: when hardly any of it still moves")
     separate: BoolProperty(name="Loads act one at a time", default=False,
         description="On: the part must resist each load on its own. Off: all push at once")
     more: IntProperty(name="Steps", default=20, min=1, max=500,
