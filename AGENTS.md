@@ -25,7 +25,7 @@ The tests need a graphics card. Always pass `--factory-startup`, so they never t
 | `run.py` | One run, from the marked areas to the finished part |
 | `jobs.py` | The background thread and `@on_main` |
 | `forecast.py` | Voxel count, time estimate, and the coarse-then-fine plan |
-| `simulation/` | The math. `gpu_solver.py` drives the shaders in `shaders.py`, which `metal.py` rewrites for Macs; `helper_grids.py` holds the shaders of its two bigger grids; `optimizer.py` moves the material |
+| `simulation/` | The math. `gpu_solver.py` drives the shaders in `shaders.py`; `helper_grids.py` holds those of its two bigger grids; on Macs `mac_solver.py` takes its place, with its own shaders, and `metal.py` rewrites the rest; `optimizer.py` moves the material |
 | `scene/` | Finds the marked areas, picks sizes, and turns objects into voxels |
 | `result/` | Turns voxels back into a mesh, with colors, views and history |
 | `ui/` | Panel, buttons, settings, examples and drawing in the 3D view |
@@ -45,6 +45,8 @@ The tests need a graphics card. Always pass `--factory-startup`, so they never t
 - **Graphics card first:** never fall back to the processor by yourself. The user has to uncheck "Use graphics card".
 - **Macs:** Blender's Metal has no `shared` memory, `precise` or `outerProduct`. `metal.py` replaces them, so a shader that
   adds up in a new way needs a Metal version there too. `tests/test_card.py` checks the answers.
+  `MacSolver` must give the same parts as `GpuSolver`: when you change what a shader works out, change it in both. It reads
+  and writes less memory, sends many turns at once, and inverts on the processor, where a Mac's numpy is fast.
 - **Shader numbers:** pass plain `float` and `int` to the shaders. Blender refuses numpy's.
 - **Old files:** scenes from earlier versions must still open. Keep the names of settings, `to_...` properties and collections.
 - **Speed matters:** time a change before and after, in a real Blender window as well as in the background.

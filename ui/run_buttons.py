@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Optimize, Stop, Update shape and Max voxels"""
+import time
 import bpy
 import numpy as np
 from bpy.props import IntProperty
 from mathutils import Vector
 
-from ..jobs import Job, Running
+from ..jobs import Job, PAUSE, Running
 from ..result.surface import show_result
 from ..run import run
 from ..scene.lookup import role_objects, world
@@ -36,7 +37,7 @@ class TOPO_OT_run(bpy.types.Operator):
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
         Running.job = self.mine = Job(context.scene, run(context.scene, self.more))
-        Running.busy, self.said = True, ""
+        Running.busy, self.said, self.drawn = True, "", 0
         self.timer = context.window_manager.event_timer_add(0.005, window=context.window)
         context.window_manager.modal_handler_add(self)
         self.mine.start()
@@ -56,8 +57,8 @@ class TOPO_OT_run(bpy.types.Operator):
             if job.error:
                 s.status = job.error
             self.report({'ERROR'} if job.error and not job.stop else {'INFO'}, s.status)
-        if s.status != self.said:
-            self.said = s.status
+        if s.status != self.said and (not going or time.time() - self.drawn >= PAUSE):
+            self.said, self.drawn = s.status, time.time()
             self.redraw(context)
         return {'RUNNING_MODAL'} if going else {'FINISHED'}
 

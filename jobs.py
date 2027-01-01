@@ -5,9 +5,13 @@ The job's thread only does sums with numpy. It never touches Blender's data or t
 card: functions marked @on_main are handed over to the main thread, which runs them in short
 pieces from a modal operator's timer (Job.serve). tests/test_threads.py checks this.
 """
-import functools, queue, threading, time, traceback
+import functools, queue, sys, threading, time, traceback
 from concurrent.futures import Future, ThreadPoolExecutor
 import bpy
+
+
+# Seconds between pictures of the growing part. A Mac draws with the same chip that solves, so each one holds up the run.
+PAUSE = 0.15 if sys.platform == "darwin" else 0
 
 
 class Abandoned(Exception):

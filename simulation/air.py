@@ -58,7 +58,7 @@ class Wind(GpuSolver):
     """A wind tunnel around the design space. Air is simulated on a grid of the same voxels."""
     own = None
     SPEED = 0.1                                           # voxels per moment
-    USUAL = 2.4e9 if sys.platform != "darwin" else 3e8    # voxels per second, until it is measured. The Mac number is an M1's
+    USUAL = 2.4e9 if sys.platform != "darwin" else 5.5e8  # voxels per second, until it is measured. The Mac number is an M1's
     moved = spent = 0                                     # voxels and seconds in this run
 
     @on_main

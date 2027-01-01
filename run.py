@@ -6,7 +6,7 @@ import bpy
 import numpy as np
 
 from .forecast import forecast_grid, learn_air, learn_pace, plan_levels
-from .jobs import draw, helping, on_main, progress, say, StopNow, this_job, wait_for_drawing
+from .jobs import draw, helping, on_main, PAUSE, progress, say, StopNow, this_job, wait_for_drawing
 from .result.history import keep_old_shape
 from .result.saved import carry_over, finished_volume, recall, remember, result_object
 from .result.surface import fresh_stress, show_result
@@ -157,7 +157,7 @@ def work(s, more):
         plan, before = plan_levels(s), 0
     end, it, stopped, x = before + sum(p[1] for p in plan), 0, False, None
     began, done, read, ahead, kept = time.time(), before, None, None, False
-    saved = began
+    saved, shown = began, 0
     if len(plan) > 1:                                     # prepare the small voxels meanwhile
         read = read_areas(types.SimpleNamespace(**{**vars(s), "voxel": plan[0][0]}))
         fine = types.SimpleNamespace(**{**vars(s), "voxel": plan[1][0]})
@@ -195,7 +195,7 @@ def work(s, more):
             b, v = prob.balance, np.array(lean[:])
             b.kept, b.lean, b.pull = v[:2], v[2:4], v[4:]
         if final and s.use_gpu:                           # to measure the full block with, later
-            prob.full_matrix = HELPER.submit(prob.coarse_matrix, np.ones(len(prob.solid)))
+            prob.full_matrix = HELPER.submit(prob.prepared, np.ones(len(prob.solid)))
         if old:
             grid, place = np.zeros(old[0]), old[3]
             grid[old[1]] = old[2]
@@ -218,8 +218,9 @@ def work(s, more):
                 kept = True
             if job:
                 job.latest = prob, x, origin, h, holes
-            if on_main(lambda: bpy.context.scene.topo.live)():
+            if time.time() - shown >= PAUSE and on_main(lambda: bpy.context.scene.topo.live)():
                 draw(show_result, prob, x, origin, h, holes, False, fresh_stress(prob, h))
+                shown = time.time()
             if time.time() - saved > 2:
                 draw(remember, prob, x, origin, h, done)
                 saved = time.time()

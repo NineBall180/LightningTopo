@@ -7,7 +7,7 @@ import numpy as np
 from ..jobs import check_stop, on_main
 from .elements import E_MIN, H_MIN, KE, KH, MOVED_P, MOVED_U, write_bend
 from .helper_grids import GLSL_COARSE, GLSL_DOWN, GLSL_GATHER, GLSL_INVERT, GLSL_MIDDLE, GLSL_UP, GLSL_WEIGH
-from .metal import for_metal, on_metal, TEAMS
+from .metal import for_metal, on_metal
 from .shaders import (
     GLSL_ADD_UP, GLSL_ADOPT, GLSL_APPLY, GLSL_BEGIN, GLSL_BELOW, GLSL_BLUR, GLSL_COUNTER, GLSL_DIAG,
     GLSL_ENERGY, GLSL_EVEN, GLSL_FALL, GLSL_HALF, GLSL_KEEP, GLSL_LIFT, GLSL_MARK, GLSL_MISS, GLSL_NARROW,
@@ -18,9 +18,11 @@ from .shaders import (
 class GpuSolver:
     """Every part of a step on the graphics card, through Blender's own gpu module."""
     shaders = {}
+    VECTORS, WIDTH = ("u", "p", "q", "r", "z", "inv"), 4  # the solver's own, and the numbers per node
     # Blender keeps pointers to these names, so they must never be freed.
     names = {b: b + "[]" for b in ("u p q r z inv E KE S sums slices rc zc Ainv lines spans cells list U L F "
-                                   "band kind x plan roof cost bed gain w P bits f0 f1 wall speed drag looks tiny spare rm zm im table").split()}
+                                   "band kind x plan roof cost bed gain w P bits f0 f1 wall speed drag looks tiny spare rm zm im table "
+                                   "near rates").split()}
     KINDS = {**dict.fromkeys("E S band kind x plan roof cost bed gain w P wall speed drag tiny".split(), "float"),
              "sums": "vec2", "looks": "vec2", "cells": "uint", "spans": "uint", "list": "uint", "bits": "uint", "f0": "uint", "f1": "uint"}
 
@@ -33,51 +35,52 @@ class GpuSolver:
         self.nodes, self.voxels = (*nodes, self.nn), (*shape, self.nc)
         self.cell_groups = -(-self.nc // 256)
         if heat not in GpuSolver.shaders:
-            b, up, bend = self.build, GLSL_ADD_UP, write_bend(KH if heat else KE)
-            GpuSolver.shaders[heat] = {
-                "apply": b(up + MOVED_P + bend + GLSL_APPLY, "size count", "p q inv E KE sums list"),
-                "miss": b(up + MOVED_U + bend + GLSL_MISS, "size count", "U L F r inv E KE sums list"),
-                "work": b(up + GLSL_WORK, "size", "U F sums"),
-                "adopt": b(GLSL_ADOPT, "count", "U L u list"),
-                "update": b(GLSL_UPDATE, "count", "u r p q S list"),
-                "turn": b(GLSL_TURN, "count", "p z S list"),
-                "down": b(GLSL_DOWN, "size grid stage count", "r lines slices rm spans", 64),
-                "gather": b(GLSL_GATHER, "size grid", "rm rc", 32),
-                "weigh": b(GLSL_WEIGH, "size grid", "E table im", 32),
-                "middle": b(GLSL_MIDDLE, "size grid", "rm zc zm im", 64),
-                "coarse": b(GLSL_COARSE, "grid", "rc zc Ainv", 32),
-                "invert": b(GLSL_INVERT, "count stage", "Ainv spare"),
-                "up": b(up + GLSL_UP, "size grid count", "r z inv zm sums list"),
-                "sum": b(GLSL_SUM, "count stage", "S sums"),
-                "stiff": b(f"#define LOW {H_MIN if heat else E_MIN}\n" + GLSL_STIFF, "size stage penal", "E x band"),
-                "diag": b(GLSL_DIAG, "size", "E F KE inv"),
-                "energy": b(MOVED_U + GLSL_ENERGY, "size", "U L E KE gain"),
-                "stress": b(MOVED_U + (GLSL_WARMTH if heat else GLSL_STRESS), "size", "U L E w"),
-                "half": b(GLSL_HALF, "count stage penal", "w cells bits"),
-                "worth": b(GLSL_COUNTER + GLSL_WORTH, "size penal", "x gain w kind P"),
-                "blur": b(GLSL_BLUR, "size penal", "x gain w kind band"),
-                "tent": b(GLSL_TENT, "size stage penal", "x gain w kind band p q"),
-                "tent plan": b(of_plan(GLSL_TENT), "size stage penal", "plan gain w kind band p q"),
-                "try": b(up + GLSL_NEW + GLSL_TRY, "size", "x gain kind P sums"),
-                "narrow": b(GLSL_NARROW, "count stage penal", "P sums", 1),
-                "settle": b(GLSL_NEW + GLSL_SETTLE, "size", "x gain w kind P sums"),
-                "keep": b(GLSL_KEEP, "size count", "x w P sums"),
-                "rise": b(GLSL_BELOW + GLSL_RISE, "size stage reach", "x plan roof kind bed"),
-                "value": b(GLSL_COUNTER + GLSL_VALUE, "size penal", "x gain cost kind P"),
-                "fall": b(GLSL_BELOW + GLSL_FALL, "size stage reach", "x plan roof kind bed gain cost"),
-                "share": b(GLSL_BELOW + GLSL_SHARE, "size", "plan roof gain cost w"),
-                "even": b(GLSL_EVEN, "size", "gain cost"),
-                "begin": b(GLSL_BEGIN, "size", "x plan"),
-                "blur plan": b(of_plan(GLSL_BLUR), "size penal", "plan gain w kind band"),
-                "try plan": b(up + of_plan(GLSL_NEW + GLSL_TRY), "size", "plan gain kind P sums"),
-                "settle plan": b(of_plan(GLSL_NEW + GLSL_SETTLE), "size", "plan gain w kind P sums"),
-                "keep plan": b(of_plan(GLSL_KEEP), "size count", "plan w P sums"),
-                "mark": b(GLSL_MARK, "count", "band cells"),
-                "pack": b(GLSL_PACK, "count stage", "x cells bits")}
-            GpuSolver.shaders[heat].update(self.lift())
+            up, bend = GLSL_ADD_UP, write_bend(KH if heat else KE)
+            todo = {
+                "apply": (up + MOVED_P + bend + GLSL_APPLY, "size count", "p q inv E KE sums list"),
+                "miss": (up + MOVED_U + bend + GLSL_MISS, "size count", "U L F r inv E KE sums list"),
+                "work": (up + GLSL_WORK, "size", "U F sums"),
+                "adopt": (GLSL_ADOPT, "count", "U L u list"),
+                "update": (GLSL_UPDATE, "count", "u r p q S list"),
+                "turn": (GLSL_TURN, "count", "p z S list"),
+                "down": (GLSL_DOWN, "size grid stage count", "r lines slices rm spans", 64),
+                "gather": (GLSL_GATHER, "size grid", "rm rc", 32),
+                "weigh": (GLSL_WEIGH, "size grid", "E table im", 32),
+                "middle": (GLSL_MIDDLE, "size grid", "rm zc zm im", 64),
+                "coarse": (GLSL_COARSE, "grid", "rc zc Ainv", 32),
+                "invert": (GLSL_INVERT, "count stage", "Ainv spare"),
+                "up": (up + GLSL_UP, "size grid count", "r z inv zm sums list"),
+                "sum": (GLSL_SUM, "count stage", "S sums"),
+                "stiff": (f"#define LOW {H_MIN if heat else E_MIN}\n" + GLSL_STIFF, "size stage penal", "E x band"),
+                "diag": (GLSL_DIAG, "size", "E F KE inv"),
+                "energy": (MOVED_U + GLSL_ENERGY, "size", "U L E KE gain"),
+                "stress": (MOVED_U + (GLSL_WARMTH if heat else GLSL_STRESS), "size", "U L E w"),
+                "half": (GLSL_HALF, "count stage penal", "w cells bits"),
+                "worth": (GLSL_COUNTER + GLSL_WORTH, "size penal", "x gain w kind P"),
+                "blur": (GLSL_BLUR, "size penal", "x gain w kind band"),
+                "tent": (GLSL_TENT, "size stage penal", "x gain w kind band p q"),
+                "tent plan": (of_plan(GLSL_TENT), "size stage penal", "plan gain w kind band p q"),
+                "try": (up + GLSL_NEW + GLSL_TRY, "size", "x gain kind P sums"),
+                "narrow": (GLSL_NARROW, "count stage penal", "P sums", 1),
+                "settle": (GLSL_NEW + GLSL_SETTLE, "size", "x gain w kind P sums"),
+                "keep": (GLSL_KEEP, "size count", "x w P sums"),
+                "rise": (GLSL_BELOW + GLSL_RISE, "size stage reach", "x plan roof kind bed"),
+                "value": (GLSL_COUNTER + GLSL_VALUE, "size penal", "x gain cost kind P"),
+                "fall": (GLSL_BELOW + GLSL_FALL, "size stage reach", "x plan roof kind bed gain cost"),
+                "share": (GLSL_BELOW + GLSL_SHARE, "size", "plan roof gain cost w"),
+                "even": (GLSL_EVEN, "size", "gain cost"),
+                "begin": (GLSL_BEGIN, "size", "x plan"),
+                "blur plan": (of_plan(GLSL_BLUR), "size penal", "plan gain w kind band"),
+                "try plan": (up + of_plan(GLSL_NEW + GLSL_TRY), "size", "plan gain kind P sums"),
+                "settle plan": (of_plan(GLSL_NEW + GLSL_SETTLE), "size", "plan gain w kind P sums"),
+                "keep plan": (of_plan(GLSL_KEEP), "size count", "plan w P sums"),
+                "mark": (GLSL_MARK, "count", "band cells"),
+                "pack": (GLSL_PACK, "count stage", "x cells bits")}
+            todo.update(self.own(heat))
+            GpuSolver.shaders[heat] = {name: self.build(*text) for name, text in todo.items() if text} | self.lift()
         self.shaders = GpuSolver.shaders[heat]
-        blank = self.pack(np.zeros((self.nn, 4), np.float32))
-        self.buf = {k: self.upload(blank) for k in ("u", "p", "q", "r", "z", "inv")}
+        blank = self.pack(np.zeros((self.nn, self.WIDTH), np.float32))
+        self.buf = {k: self.upload(blank) for k in self.VECTORS}
         self.cases, self.priced = [], False
         for f in forces:                                  # w = 1 marks held nodes
             full = np.column_stack([f.reshape(-1, 3), fixed])
@@ -112,7 +115,7 @@ class GpuSolver:
         self.buf["cells"] = self.upload(np.zeros(4, np.uint32))
         self.piece = min(2 ** 20, 2048 * -(-max(self.nc, 4) // 4096))
         self.buf["bits"] = self.upload(np.zeros(self.piece, np.uint32))
-        self.buf["sums"] = self.upload(np.zeros(((max(self.nn, self.nc) // 256 + 2) * (TEAMS if on_metal() else 1), 2), np.float32))
+        self.buf["sums"] = self.upload(np.zeros((max(self.nn, self.nc) // 256 + 2, 2), np.float32))
         self.buf["S"], self.buf["P"] = (self.upload(np.zeros(n, np.float32)) for n in (4, 16))
 
     @staticmethod
@@ -135,22 +138,26 @@ class GpuSolver:
             gpu.types.GPUStorageBuf(gpu.types.Buffer('FLOAT', 4)).read()    # and let go of its copy
         return buf
 
-    @staticmethod
-    def build(source, constants, buffers, local=256):
+    @classmethod
+    def build(cls, source, constants, buffers, local=256):
         if on_metal():
-            source, local = for_metal(source, local)
+            source = for_metal(source)
         info = gpu.types.GPUShaderCreateInfo()
         info.local_group_size(local)
         for c in constants.split():
             info.push_constant({"size": 'IVEC4', "grid": 'IVEC4', **dict.fromkeys(("penal", "windx", "windy", "windz"), 'FLOAT')}.get(c, 'INT'), c)
         for slot, b in enumerate(buffers.split()):
-            info.storage_buf(slot, GpuSolver.KINDS.get(b, "vec4"), GpuSolver.names[b])
+            info.storage_buf(slot, cls.KINDS.get(b, "vec4"), GpuSolver.names[b])
         if "part[" in source:
             info.typedef_source("shared vec2 part[256];\n")
         if "picture" in source:
             info.image(0, 'R32UI', 'UINT_2D', "picture", qualifiers={'WRITE'})
         info.compute_source(source)
         return gpu.shader.create_from_info(info), dict.fromkeys(buffers.split())
+
+    def own(self, heat):
+        """Shaders to use instead of the usual ones. See MacSolver."""
+        return {}
 
     def lift(self):
         """The shader for read_back. Macs do without."""
@@ -188,8 +195,12 @@ class GpuSolver:
         packed = self.pack(a)                             # the slow part, off the main thread
         on_main(self.buf[name].update)(packed)
 
+    def prepare(self, A):
+        """What can be done with the coarse grid's matrix ahead of time, on another thread: nothing here."""
+        return A
+
     def send_matrix(self, A):
-        """Take the coarse grid's matrix, and work out its inverse."""
+        """Take the coarse grid's matrix, once prepared, and work out its inverse."""
         rows = np.zeros((len(A), len(A) // 3, 4), np.float32)
         rows[..., :3] = A.reshape(len(A), -1, 3)
         self.send("Ainv", rows)
@@ -316,6 +327,16 @@ class GpuSolver:
         self.go("begin", self.cell_groups, size=self.voxels)
         self.layers("rise", range(self.shape[2]))
 
+    def blur(self, plan, radius):
+        self.go("blur" + plan, self.cell_groups, size=self.voxels, penal=radius)
+
+    def find_price(self, plan, target):
+        """The material "price" at which the part has the right volume."""
+        self.go("narrow", 1, count=self.cell_groups, stage=0, penal=target)
+        for _ in range(16):
+            self.go("try" + plan, self.cell_groups, size=self.voxels)
+            self.go("narrow", 1, count=self.cell_groups, stage=1, penal=target)
+
     @on_main
     def move_material(self, penal, radius, target, lean=(0, 0), counter=(0,) * 5):
         """Energies -> filtered gains -> new densities. Returns the biggest change."""
@@ -338,13 +359,10 @@ class GpuSolver:
             for axis in range(3):
                 self.go("tent" + plan, g, size=size, stage=axis, penal=0.894 * radius)
         else:
-            self.go("blur" + plan, g, size=size, penal=radius)
+            self.blur(plan, radius)
         if plan:
             self.go("even", g, size=size)
-        self.go("narrow", 1, count=g, stage=0, penal=target)
-        for _ in range(16):                               # find the material "price"
-            self.go("try" + plan, g, size=size)
-            self.go("narrow", 1, count=g, stage=1, penal=target)
+        self.find_price(plan, target)
         self.go("settle" + plan, g, size=size)
         self.go("keep" + plan, g, size=size, count=g)
         if plan:

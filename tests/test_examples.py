@@ -42,8 +42,9 @@ def test_improve_is_measured_the_same_way():
 
 
 def test_runs_until_it_settles():
-    """It once stopped after 36 steps, while a fifth of the part was still moving."""
-    example('SHELF', 'NORMAL')
+    """It once stopped after 36 steps, while a fifth of the part was still moving. Not the shelf: that one stays so close
+    to the limit that it stops anywhere from step 98 to 120."""
+    example('HOOK', 'NORMAL')
     shapes, recall = [], part_of("result.saved").recall
     for more in (0, 20):
         optimize(more=more)

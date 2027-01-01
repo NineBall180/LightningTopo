@@ -6,7 +6,7 @@ import numpy as np
 
 from ..jobs import Abandoned, check_stop, on_main
 from .elements import CORNERS, E_MIN, H_MIN, KE, KH
-from .gpu_solver import GpuSolver
+from .mac_solver import gpu_solver
 from .printing import Printer
 
 
@@ -46,7 +46,7 @@ class Problem:
 
     def use_card(self):
         try:
-            self.gpu = GpuSolver(self.shape, self.coarse_shape, self.block, self.middle_grid(), self.kind, self.held, self.forces,
+            self.gpu = gpu_solver()(self.shape, self.coarse_shape, self.block, self.middle_grid(), self.kind, self.held, self.forces,
                                  bool(self.conduct), self.printer and self.printer.bed)
             self.gpu.reach = self.printer.reach if self.printer else None
         except Abandoned:
@@ -105,7 +105,7 @@ class Problem:
         the next is worked out in the background."""
         self.age += 1
         if self.pending is None and (wait or self.age % 3 == 0):
-            self.pending = HELPER.submit(lambda: self.coarse_matrix(self.low + x ** penal * (1 - self.low)))
+            self.pending = HELPER.submit(lambda: self.prepared(self.low + x ** penal * (1 - self.low)))
         if self.pending and (wait or self.pending.done()):
             self.gpu.send_matrix(self.pending.result())
             self.pending = None
@@ -248,6 +248,10 @@ class Problem:
         w = np.prod(np.where(CORNERS[None, None], t[:, :, None], 1 - t[:, :, None]), axis=3)
         T = np.einsum('eab,ij->eaibj', w, np.eye(3)).reshape(-1, 24, 24) * mask
         return (T.transpose(0, 2, 1) @ (self.K @ T)).reshape(-1, 576)
+
+    def prepared(self, E):
+        """The coarse grid's matrix, ready to send to the card."""
+        return self.gpu.prepare(self.coarse_matrix(E))
 
     def coarse_matrix(self, E):
         n, c = 3 * self.nblocks, self.block
